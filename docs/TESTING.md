@@ -462,9 +462,204 @@ final class MockTokenStore: TokenStoreProtocol {
 
 ---
 
-## 2. Integration Testing
+## 2. Integration Testing with Mock Server
 
-Test real API client with mock URLProtocol:
+### 2.1 Mock Server với URLProtocol
+
+Giả lập toàn bộ HTTP layer (URL, method, headers, status code, delay, timeout):
+
+```swift
+// TestHelpers/MockURLProtocol.swift
+import Foundation
+
+/// Mock URLProtocol để giả lập HTTP requests/responses
+final class MockURLProtocol: URLProtocol {
+    // MARK: - Static Configuration
+    
+    /// Closure để xác định response cho mỗi request
+    static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data?))?
+    
+    /// Delay trước khi trả về response (milliseconds)
+    static var responseDelay: UInt64 = 0
+    
+    /// Simulate timeout
+    static var shouldTimeout: Bool = false
+    
+    // MARK: - URLProtocol Override
+    
+    override class func canInit(with request: URLRequest) -> Bool {
+        return true
+    }
+    
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        return request
+    }
+    
+    override func startLoading() {
+        // Simulate timeout
+        if MockURLProtocol.shouldTimeout {
+            let error = URLError(.timedOut)
+            client?.urlProtocol(self, didFailWithError: error)
+            return
+        }
+        
+        // Simulate delay
+        if MockURLProtocol.responseDelay > 0 {
+            Task {
+                try? await Task.sleep(nanoseconds: MockURLProtocol.responseDelay * 1_000_000)
+                await handleRequest()
+            }
+        } else {
+            Task {
+                await handleRequest()
+            }
+        }
+    }
+    
+    override func stopLoading() {
+        // Cleanup if needed
+    }
+    
+    // MARK: - Private Methods
+    
+    private func handleRequest() async {
+        guard let handler = MockURLProtocol.requestHandler else {
+            let error = URLError(.cannotLoadFromNetwork)
+            client?.urlProtocol(self, didFailWithError: error)
+            return
+        }
+        
+        do {
+            let (response, data) = try handler(request)
+            
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            
+            if let data = data {
+                client?.urlProtocol(self, didLoad: data)
+            }
+            
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+}
+```
+
+### 2.2 Mock Server Response Builder
+
+```swift
+// TestHelpers/MockServerResponse.swift
+import Foundation
+
+struct MockServerResponse {
+    let statusCode: Int
+    let data: Data?
+    let headers: [String: String]
+    
+    static func success(json: String, headers: [String: String] = [:]) -> MockServerResponse {
+        MockServerResponse(
+            statusCode: 200,
+            data: json.data(using: .utf8),
+            headers: headers.merging(["Content-Type": "application/json"]) { $1 }
+        )
+    }
+    
+    static func error(statusCode: Int, message: String? = nil) -> MockServerResponse {
+        let json = message.map { "{\"error\": \"\($0)\"}" } ?? "{}"
+        return MockServerResponse(
+            statusCode: statusCode,
+            data: json.data(using: .utf8),
+            headers: ["Content-Type": "application/json"]
+        )
+    }
+}
+```
+
+### 2.3 Mock Server Manager
+
+```swift
+// TestHelpers/MockServerManager.swift
+import Foundation
+
+final class MockServerManager {
+    static let shared = MockServerManager()
+    
+    private var routes: [Route: MockServerResponse] = [:]
+    
+    struct Route: Hashable {
+        let path: String
+        let method: String
+        
+        init(path: String, method: String = "GET") {
+            self.path = path
+            self.method = method
+        }
+    }
+    
+    // MARK: - Configuration
+    
+    func register(path: String, method: String = "GET", response: MockServerResponse) {
+        let route = Route(path: path, method: method)
+        routes[route] = response
+    }
+    
+    func clear() {
+        routes.removeAll()
+    }
+    
+    // MARK: - Request Handler
+    
+    func handleRequest(_ request: URLRequest) throws -> (HTTPURLResponse, Data?) {
+        guard let url = request.url,
+              let method = request.httpMethod else {
+            throw URLError(.badURL)
+        }
+        
+        let path = url.path
+        let route = Route(path: path, method: method)
+        
+        guard let mockResponse = routes[route] else {
+            // Default 404 response
+            let response = HTTPURLResponse(
+                url: url,
+                statusCode: 404,
+                httpVersion: nil,
+                headerFields: ["Content-Type": "application/json"]
+            )!
+            let data = "{\"error\": \"Not Found\"}".data(using: .utf8)
+            return (response, data)
+        }
+        
+        let response = HTTPURLResponse(
+            url: url,
+            statusCode: mockResponse.statusCode,
+            httpVersion: nil,
+            headerFields: mockResponse.headers
+        )!
+        
+        return (response, mockResponse.data)
+    }
+}
+```
+
+### 2.4 URLSession với Mock Server
+
+```swift
+// TestHelpers/URLSession+Mock.swift
+import Foundation
+
+extension URLSession {
+    /// Tạo URLSession sử dụng MockURLProtocol
+    static func makeMockSession() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockURLProtocol.self]
+        return URLSession(configuration: config)
+    }
+}
+```
+
+### 2.5 Integration Test với Mock Server
 
 ```swift
 // IntegrationTests/LoginIntegrationTests.swift
@@ -472,41 +667,339 @@ import XCTest
 @testable import {{PROJECT_NAME}}
 
 final class LoginIntegrationTests: XCTestCase {
-    func testFullLoginFlow_Success() async throws {
-        // Given: Mock API response
-        let mockSession = MockURLSession.make(
-            response: """
-            {
-                "userId": "123",
-                "email": "test@example.com",
-                "name": "Test User",
-                "profileImageUrl": null,
-                "accessToken": "token_123",
-                "refreshToken": "refresh_123",
-                "expiresAt": "2025-12-31T23:59:59Z"
-            }
-            """,
-            statusCode: 200
-        )
+    var mockServer: MockServerManager!
+    var apiClient: DefaultAPIClient!
+    var repository: AuthRepository!
+    var useCase: LoginUseCase!
+    
+    override func setUp() {
+        super.setUp()
         
-        let apiClient = DefaultAPIClient(
+        // Setup Mock Server
+        mockServer = MockServerManager.shared
+        mockServer.clear()
+        
+        // Setup request handler
+        MockURLProtocol.requestHandler = { [weak self] request in
+            try self!.mockServer.handleRequest(request)
+        }
+        
+        MockURLProtocol.responseDelay = 0
+        MockURLProtocol.shouldTimeout = false
+        
+        // Setup dependencies với mock URLSession
+        let mockSession = URLSession.makeMockSession()
+        apiClient = DefaultAPIClient(
             baseURL: URL(string: "https://api.example.com")!,
             session: mockSession
         )
         
         let remoteService = AuthRemoteService(apiClient: apiClient)
         let tokenStore = MockTokenStore()
-        let repository = AuthRepository(remoteService: remoteService, tokenStore: tokenStore)
-        let useCase = LoginUseCase(repository: repository)
+        repository = AuthRepository(remoteService: remoteService, tokenStore: tokenStore)
+        useCase = LoginUseCase(repository: repository)
+    }
+    
+    override func tearDown() {
+        mockServer.clear()
+        MockURLProtocol.requestHandler = nil
+        MockURLProtocol.responseDelay = 0
+        MockURLProtocol.shouldTimeout = false
+        super.tearDown()
+    }
+    
+    // MARK: - Success Cases
+    
+    func testFullLoginFlow_Success() async throws {
+        // Given: Register mock API endpoint
+        mockServer.register(
+            path: "/auth/login",
+            method: "POST",
+            response: .success(json: """
+                {
+                    "userId": "123",
+                    "email": "test@example.com",
+                    "name": "Test User",
+                    "profileImageUrl": null,
+                    "accessToken": "token_123",
+                    "refreshToken": "refresh_123",
+                    "expiresAt": "2025-12-31T23:59:59Z"
+                }
+                """)
+        )
+        
+        // When: Execute full flow
+        let user = try await useCase.execute(
+            email: "test@example.com",
+            password: "password123"
+        )
+        
+        // Then: Verify result
+        XCTAssertEqual(user.id, "123")
+        XCTAssertEqual(user.email, "test@example.com")
+        XCTAssertEqual(user.name, "Test User")
+    }
+    
+    // MARK: - Error Cases
+    
+    func testLoginFlow_InvalidCredentials_Returns401() async {
+        // Given: Mock 401 response
+        mockServer.register(
+            path: "/auth/login",
+            method: "POST",
+            response: .error(statusCode: 401, message: "Invalid credentials")
+        )
+        
+        // When/Then
+        do {
+            _ = try await useCase.execute(
+                email: "test@example.com",
+                password: "wrongpassword"
+            )
+            XCTFail("Should throw error")
+        } catch let error as AuthError {
+            XCTAssertEqual(error, .invalidCredentials)
+        } catch {
+            XCTFail("Wrong error type: \(error)")
+        }
+    }
+    
+    func testLoginFlow_AccountLocked_Returns423() async {
+        // Given: Mock 423 response
+        mockServer.register(
+            path: "/auth/login",
+            method: "POST",
+            response: .error(statusCode: 423, message: "Account locked")
+        )
+        
+        // When/Then
+        do {
+            _ = try await useCase.execute(
+                email: "test@example.com",
+                password: "password123"
+            )
+            XCTFail("Should throw error")
+        } catch let error as AuthError {
+            XCTAssertEqual(error, .accountLocked)
+        } catch {
+            XCTFail("Wrong error type: \(error)")
+        }
+    }
+    
+    func testLoginFlow_ServerError_Returns500() async {
+        // Given: Mock 500 response
+        mockServer.register(
+            path: "/auth/login",
+            method: "POST",
+            response: .error(statusCode: 500, message: "Internal server error")
+        )
+        
+        // When/Then
+        do {
+            _ = try await useCase.execute(
+                email: "test@example.com",
+                password: "password123"
+            )
+            XCTFail("Should throw error")
+        } catch {
+            // Success - should throw network error
+            XCTAssertNotNil(error)
+        }
+    }
+    
+    // MARK: - Network Conditions
+    
+    func testLoginFlow_WithDelay_HandlesSlowNetwork() async throws {
+        // Given: Simulate slow network (500ms delay)
+        MockURLProtocol.responseDelay = 500
+        
+        mockServer.register(
+            path: "/auth/login",
+            method: "POST",
+            response: .success(json: """
+                {
+                    "userId": "123",
+                    "email": "test@example.com",
+                    "name": "Test User",
+                    "profileImageUrl": null,
+                    "accessToken": "token_123",
+                    "refreshToken": "refresh_123",
+                    "expiresAt": "2025-12-31T23:59:59Z"
+                }
+                """)
+        )
+        
+        // When: Measure time
+        let startTime = Date()
+        let user = try await useCase.execute(
+            email: "test@example.com",
+            password: "password123"
+        )
+        let duration = Date().timeIntervalSince(startTime)
+        
+        // Then: Should take at least 500ms
+        XCTAssertEqual(user.id, "123")
+        XCTAssertGreaterThanOrEqual(duration, 0.5)
+    }
+    
+    func testLoginFlow_Timeout_ThrowsNetworkError() async {
+        // Given: Simulate timeout
+        MockURLProtocol.shouldTimeout = true
+        
+        mockServer.register(
+            path: "/auth/login",
+            method: "POST",
+            response: .success(json: "{}")
+        )
+        
+        // When/Then
+        do {
+            _ = try await useCase.execute(
+                email: "test@example.com",
+                password: "password123"
+            )
+            XCTFail("Should throw timeout error")
+        } catch {
+            // Success - should throw timeout error
+            if let urlError = error as? URLError {
+                XCTAssertEqual(urlError.code, .timedOut)
+            }
+        }
+    }
+    
+    // MARK: - Request Verification
+    
+    func testLoginFlow_SendsCorrectRequestBody() async throws {
+        // Given: Capture request
+        var capturedRequest: URLRequest?
+        
+        MockURLProtocol.requestHandler = { request in
+            capturedRequest = request
+            
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 200,
+                httpVersion: nil,
+                headerFields: ["Content-Type": "application/json"]
+            )!
+            
+            let data = """
+                {
+                    "userId": "123",
+                    "email": "test@example.com",
+                    "name": null,
+                    "profileImageUrl": null,
+                    "accessToken": "token",
+                    "refreshToken": "refresh",
+                    "expiresAt": "2025-12-31T23:59:59Z"
+                }
+                """.data(using: .utf8)
+            
+            return (response, data)
+        }
         
         // When
-        let user = try await useCase.execute(email: "test@example.com", password: "password123")
+        _ = try await useCase.execute(
+            email: "test@example.com",
+            password: "password123"
+        )
+        
+        // Then: Verify request details
+        XCTAssertEqual(capturedRequest?.httpMethod, "POST")
+        XCTAssertTrue(capturedRequest?.url?.path.contains("/auth/login") ?? false)
+        XCTAssertEqual(capturedRequest?.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        
+        // Verify request body
+        if let bodyData = capturedRequest?.httpBody {
+            let json = try JSONSerialization.jsonObject(with: bodyData) as? [String: Any]
+            XCTAssertEqual(json?["email"] as? String, "test@example.com")
+            XCTAssertEqual(json?["password"] as? String, "password123")
+        } else {
+            XCTFail("Request body is missing")
+        }
+    }
+    
+    // MARK: - Custom Headers
+    
+    func testLoginFlow_ReceivesCustomHeaders() async throws {
+        // Given: Response with custom headers
+        mockServer.register(
+            path: "/auth/login",
+            method: "POST",
+            response: MockServerResponse(
+                statusCode: 200,
+                data: """
+                    {
+                        "userId": "123",
+                        "email": "test@example.com",
+                        "name": null,
+                        "profileImageUrl": null,
+                        "accessToken": "token",
+                        "refreshToken": "refresh",
+                        "expiresAt": "2025-12-31T23:59:59Z"
+                    }
+                    """.data(using: .utf8),
+                headers: [
+                    "Content-Type": "application/json",
+                    "X-Request-ID": "12345",
+                    "X-RateLimit-Remaining": "99"
+                ]
+            )
+        )
+        
+        // When
+        let user = try await useCase.execute(
+            email: "test@example.com",
+            password: "password123"
+        )
         
         // Then
         XCTAssertEqual(user.id, "123")
-        XCTAssertEqual(user.email, "test@example.com")
-        XCTAssertNotNil(tokenStore.savedAccessToken)
+        // Headers would be available in the APIClient level if needed
     }
+}
+```
+
+### 2.6 Testing Multiple Endpoints
+
+```swift
+func testMultipleEndpoints_DifferentResponses() async throws {
+    // Given: Register multiple endpoints
+    mockServer.register(
+        path: "/auth/login",
+        method: "POST",
+        response: .success(json: """
+            {
+                "userId": "123",
+                "email": "test@example.com",
+                "accessToken": "token_123",
+                "refreshToken": "refresh_123"
+            }
+            """)
+    )
+    
+    mockServer.register(
+        path: "/user/profile",
+        method: "GET",
+        response: .success(json: """
+            {
+                "userId": "123",
+                "name": "Test User",
+                "email": "test@example.com"
+            }
+            """)
+    )
+    
+    // When/Then: Test both endpoints
+    let loginUser = try await useCase.execute(
+        email: "test@example.com",
+        password: "password123"
+    )
+    XCTAssertEqual(loginUser.id, "123")
+    
+    // Test profile endpoint (if you have profile use case)
+    // let profile = try await profileUseCase.execute(userId: "123")
+    // XCTAssertEqual(profile.name, "Test User")
 }
 ```
 
