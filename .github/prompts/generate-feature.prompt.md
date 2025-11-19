@@ -19,8 +19,8 @@
 ## Prerequisites
 
 Before generating:
-1. Read `docs/ARCHITECTURE.md` to understand layered architecture
-2. Read `docs/FEATURE_TEMPLATE.md` for complete Login example
+1. Read `docs/ARCHITECTURE.md` to understand simple 3-layer MVVM architecture
+2. Read `docs/ONBOARDING.md` for complete feature creation guide
 3. Have API endpoint specification ready
 
 ---
@@ -287,115 +287,145 @@ Widgets:
 
 ---
 
-## What to Generate
+## What to Generate (Simple MVVM - Only 3 Layers)
 
-### 1. Domain Layer
+### 1. Model Layer
 
-Create in `Modules/{{FEATURE_NAME}}/Domain/`:
+Create in `Models/`:
 
-#### Entities/{{ENTITY}}.swift
-- Define the domain entity as a struct
-- Include `Identifiable` protocol if it has an ID
+#### {{ENTITY}}.swift
+- Define the domain model as a struct
+- Include `Identifiable`, `Equatable` protocols
 - Use clean, business-focused property names
 
-#### UseCases/{{ACTION}}UseCaseProtocol.swift
-- Define the protocol with `execute()` method
-- Use async throws for async operations
-- Return domain entities, not DTOs
-
-#### UseCases/{{ACTION}}UseCase.swift
-- Implement the protocol
-- Add input validation
-- Add business logic
-- Delegate to repository
-- Handle errors properly
-
-#### Errors/{{FEATURE_NAME}}Error.swift
-- Define domain-specific errors as enum
-- Implement `LocalizedError` for user-friendly messages
-- Include cases for validation, network, and business errors
-
----
-
-### 2. Data Layer
-
-Create in `Modules/{{FEATURE_NAME}}/Data/`:
+Example:
+```swift
+struct Product: Identifiable, Equatable {
+    let id: UUID
+    let name: String
+    let price: Double
+    let imageURL: URL?
+}
+```
 
 #### DTOs/{{ENTITY}}DTO.swift
 - Match the API response structure exactly
-- Use `Decodable` protocol
-- Use snake_case to match API (will be converted)
+- Use `Codable` protocol
+- Use snake_case with CodingKeys to match API
 
-#### Mappers/{{ENTITY}}Mapper.swift
-- Create static `map()` function
-- Convert DTO to domain entity
-- Handle optional properties safely
+Example:
+```swift
+struct ProductDTO: Codable {
+    let id: String
+    let name: String
+    let price: Double
+    let imageUrl: String?
+    
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case price
+        case imageUrl = "image_url"
+    }
+}
+```
 
-#### Services/{{ENTITY}}RemoteServiceProtocol.swift
-- Define protocol for remote operations
-- Return DTOs, not domain entities
+#### {{FEATURE_NAME}}Error.swift
+- Define domain-specific errors as enum
+- Implement `LocalizedError` for user-friendly messages
 
-#### Services/[Entity]RemoteService.swift
-- Inject `APIClientProtocol`
-- Create proper `Endpoint` with path, method, body
-- Use `apiClient.request()` to make calls
-- Map network errors to domain errors
+---
 
-#### Repositories/[Entity]RepositoryProtocol.swift
-- Define repository interface
-- Return domain entities
+### 2. Service Layer
 
-#### Repositories/[Entity]Repository.swift
-- Inject remote service (and local service if needed)
-- Call service, then map DTO → Entity using Mapper
-- Handle token storage if authentication-related
+Create in `Services/`:
+
+#### Protocols/{{FEATURE_NAME}}ServiceProtocol.swift
+- Define protocol for all operations
+- Use async throws
+- Return domain models, not DTOs
+
+Example:
+```swift
+protocol ProductServiceProtocol {
+    func fetchProducts() async throws -> [Product]
+    func fetchProduct(id: UUID) async throws -> Product
+}
+```
+
+#### {{FEATURE_NAME}}Service.swift
+- Implement the protocol
+- **Handles everything**: validation + API calls + DTO mapping + business logic
+- Use `APIClient.shared` singleton (no injection)
+
+Example:
+```swift
+final class ProductService: ProductServiceProtocol {
+    func fetchProducts() async throws -> [Product] {
+        // 1. Validation (if needed)
+        
+        // 2. API Call using APIClient.shared
+        let endpoint = Endpoint(path: "/api/products", method: .get)
+        let response: [ProductDTO] = try await APIClient.shared.request(endpoint)
+        
+        // 3. DTO → Model Mapping (inline)
+        let products = response.compactMap { dto -> Product? in
+            guard let id = UUID(uuidString: dto.id),
+                  let imageURL = URL(string: dto.imageUrl ?? "") else {
+                return nil
+            }
+            return Product(id: id, name: dto.name, price: dto.price, imageURL: imageURL)
+        }
+        
+        // 4. Business Logic (if needed)
+        
+        return products
+    }
+}
+```
 
 ---
 
 ### 3. Presentation Layer
 
-Create in `Modules/[FEATURE_NAME]/Presentation/`:
+Create in `Screens/{{FEATURE_NAME}}/`:
 
-#### ViewModels/[Feature]ViewModel.swift
+#### {{FEATURE_NAME}}ViewModel.swift
 ```swift
 @MainActor
-final class [Feature]ViewModel: ObservableObject {
+final class {{FEATURE_NAME}}ViewModel: ObservableObject {
     // Published properties with private(set)
+    @Published private(set) var items: [Model] = []
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
-    @Published private(set) var data: [Entity] = []
     
     // User input properties (public)
     @Published var searchText: String = ""
     
     // Computed properties
-    var isDataAvailable: Bool {
-        !data.isEmpty
+    var filteredItems: [Model] {
+        // Filter logic
     }
     
-    // Dependencies
-    private let useCase: [Action]UseCaseProtocol
+    // Dependencies (protocol-based Service)
+    private let service: {{FEATURE_NAME}}ServiceProtocol
     
     // Init
-    init(useCase: [Action]UseCaseProtocol) {
-        self.useCase = useCase
+    init(service: {{FEATURE_NAME}}ServiceProtocol) {
+        self.service = service
     }
     
     // Public methods
-    func load() async {
+    func fetchData() async {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
         
         do {
-            data = try await useCase.execute()
+            items = try await service.fetchData()
         } catch {
             errorMessage = error.localizedDescription
         }
-    }
-    
-    func clearError() {
-        errorMessage = nil
     }
 }
 ```

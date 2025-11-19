@@ -1,6 +1,6 @@
 # 🤖 GitHub Copilot Integration Guide
 
-This boilerplate includes **GitHub Copilot prompt files** that automatically generate production-ready iOS code following MVVM + Clean Architecture patterns.
+This boilerplate includes **GitHub Copilot prompt files** that automatically generate production-ready iOS code following **Simple MVVM Architecture** (3 layers: View → ViewModel → Service).
 
 ## 🎯 What This Enables
 
@@ -9,7 +9,7 @@ Instead of manually writing hundreds of lines of boilerplate code, you can:
 1. **Copy** the `docs/` and `.github/` folders to your new project
 2. **Open** in VS Code with GitHub Copilot
 3. **Type** simple commands like: `/setup-project` or `/generate-login`
-4. **Get** complete, production-ready code that follows all architecture patterns
+4. **Get** complete, production-ready code with simple MVVM (only 3 layers, no Clean Architecture)
 
 ---
 
@@ -25,15 +25,13 @@ Instead of manually writing hundreds of lines of boilerplate code, you can:
     └── generate-feature.prompt.md          # Generate custom features
 
 docs/
-├── ARCHITECTURE.md                  # Architecture patterns
-├── FEATURE_TEMPLATE.md              # Complete Login example
+├── ARCHITECTURE.md                  # Simple 3-layer MVVM architecture
+├── ONBOARDING.md                    # Complete feature creation guide (PRIMARY)
 ├── NAMING_CONVENTIONS.md            # Naming rules
-├── DEPENDENCY_INJECTION.md          # DI patterns
-├── NETWORKING.md                    # API client
-├── TESTING.md                       # Testing strategies
+├── DEPENDENCY_INJECTION.md          # DI patterns (ViewModel creation only)
+├── NETWORKING.md                    # APIClient.shared singleton
+├── TESTING.md                       # Testing ViewModels and Services
 ├── CODE_STYLE.md                    # Swift style guide
-├── FOLDER_STRUCTURE.md              # Project layout
-├── ONBOARDING.md                    # Developer guide
 ├── BOILERPLATE_OVERVIEW.md          # High-level summary
 └── SCRIPTS.md                       # Automation scripts
 ```
@@ -70,17 +68,20 @@ docs/
    ```
    
    This generates:
-   - Core networking (APIClient)
-   - DI container
+   - Core networking (APIClient.shared singleton)
+   - DI container (creates ViewModels only)
+   - TokenStore.shared (singleton)
    - Configuration management
    - Theme/Design tokens
    - Extensions
    - Scripts
+   - Folder structure (Screens/, Models/, Services/)
 
 5. **Generate Login screen**
    ```
    /generate-login
    ```
+   Creates: LoginView, LoginViewModel, AuthService (only 3 layers)
 
 6. **Generate more features**
    
@@ -98,20 +99,24 @@ docs/
    - Display: name, email, avatar, bio
    - Actions: Edit, Logout
    ```
+   
+   Generates only 3 layers: View, ViewModel, Service (no UseCase, no Repository)
 
 ---
 
 ## 🎨 Available Prompts
 
 ### 1️⃣ setup-project.prompt.md
-**Generates**: Complete project infrastructure
+**Generates**: Complete project infrastructure (Simple MVVM)
 
-- APIClient with generic networking
-- DIContainer for dependency injection
+- APIClient.shared (singleton, no protocol)
+- DIContainer (creates ViewModels only)
+- TokenStore.shared (singleton)
 - Configuration (dev/staging/prod)
 - Design tokens
 - Extensions
 - Scripts (bootstrap.sh)
+- Folder structure: Screens/, Models/, Services/
 
 **Usage**:
 ```
@@ -121,14 +126,14 @@ docs/
 ---
 
 ### 2️⃣ generate-login.prompt.md
-**Generates**: Complete Login screen with auth
+**Generates**: Complete Login screen with auth (3 layers only)
 
-- Domain: User entity, LoginUseCase, AuthError
-- Data: DTOs, Mapper, AuthRepository, AuthRemoteService
-- Presentation: LoginViewModel, LoginView
-- Token storage (Keychain)
-- Form validation
-- Unit tests
+- Models: User, AuthError
+- DTOs: LoginRequestDTO, LoginResponseDTO
+- Service: AuthService (handles validation + API + mapping + token storage)
+- ViewModel: LoginViewModel (injects AuthService)
+- View: LoginView
+- Unit tests (ViewModel + Service)
 
 **Usage**:
 ```
@@ -138,12 +143,12 @@ docs/
 ---
 
 ### 3️⃣ generate-feature.prompt.md
-**Generates**: Any custom feature
+**Generates**: Any custom feature (Simple MVVM - 3 layers)
 
-- All architecture layers (Domain/Data/Presentation)
-- Protocol-based DI
-- Error handling
-- Tests with mocks
+- Model layer (domain models + DTOs)
+- Service layer (protocol + implementation with all logic)
+- Presentation layer (ViewModel + View)
+- Tests with MockService
 
 **Usage - Simple**:
 ```
@@ -192,7 +197,7 @@ Requirements:
 ### 1. Copilot reads documentation automatically
 
 When you reference `@workspace`, Copilot reads:
-- `.github/copilot-instructions.md` (architecture rules)
+- `.github/copilot-instructions.md` (Simple MVVM architecture rules)
 - All files in `docs/` (patterns, examples, conventions)
 - Prompt files in `.github/prompts/`
 
@@ -206,11 +211,12 @@ Each prompt file contains:
 ### 3. Generated code follows patterns
 
 Copilot generates code that:
-- ✅ Follows MVVM + Clean Architecture
-- ✅ Uses protocol-based DI
+- ✅ Follows Simple MVVM (only 3 layers: View → ViewModel → Service)
+- ✅ Uses protocol-based Services for testing
+- ✅ Uses singletons for infrastructure (APIClient.shared, TokenStore.shared)
 - ✅ Includes error handling
 - ✅ Has no force unwraps
-- ✅ Includes tests
+- ✅ Includes tests (ViewModel 90%+, Service 85%+)
 - ✅ Follows naming conventions
 
 ---
@@ -415,62 +421,65 @@ All layers (Domain, Data, Presentation) and tests are generated automatically.
 
 | Document | When to Use |
 |----------|-------------|
-| `ARCHITECTURE.md` | Understand overall architecture |
-| `FEATURE_TEMPLATE.md` | See complete working example (Login) |
+| `ARCHITECTURE.md` | Understand Simple 3-layer MVVM |
+| `ONBOARDING.md` | **PRIMARY**: Complete feature creation guide |
 | `NAMING_CONVENTIONS.md` | Check naming rules |
-| `DEPENDENCY_INJECTION.md` | Learn DI pattern |
-| `NETWORKING.md` | API client usage |
-| `TESTING.md` | Testing strategies |
+| `DEPENDENCY_INJECTION.md` | Learn DI pattern (ViewModel creation only) |
+| `NETWORKING.md` | APIClient.shared singleton usage |
+| `TESTING.md` | Testing ViewModels and Services |
 | `CODE_STYLE.md` | Swift style rules |
-| `ONBOARDING.md` | Step-by-step dev guide |
+| `BOILERPLATE_OVERVIEW.md` | High-level summary |
 
 ---
 
 ## 🌟 Benefits
 
-### Traditional Approach
+### Traditional Clean Architecture
 ❌ Hours of boilerplate coding  
+❌ 5+ layers (UseCase, Repository, Mapper, etc.)
 ❌ Risk of inconsistent patterns  
-❌ Manual test setup  
-❌ Forgetting layers
+❌ Over-engineering for simple apps
 
-### With Copilot Prompts
+### With Simple MVVM + Copilot Prompts
 ✅ Seconds to generate complete features  
+✅ Only 3 layers (View, ViewModel, Service)
 ✅ Consistent architecture patterns  
-✅ Tests auto-generated  
-✅ All layers included automatically
+✅ Tests auto-generated (90%+ ViewModel, 85%+ Service)
+✅ Less boilerplate, more productivity
 
 ---
 
-## 📦 What Gets Generated
+## 📦 What Gets Generated (Simple MVVM - Only 3 Layers)
 
 When you use prompts, Copilot generates:
 
-**Domain Layer**
-- Entities (clean models)
-- UseCase protocols
-- UseCase implementations
+**Model Layer** (`Models/`)
+- Domain models (clean, business-focused)
+- DTOs (API response models in `Models/DTOs/`)
 - Domain-specific errors
 
-**Data Layer**
-- DTOs (API response models)
-- Mappers (DTO → Entity)
-- Service protocols
-- Service implementations
-- Repository protocols
-- Repository implementations
+**Service Layer** (`Services/`)
+- Service protocols (`Services/Protocols/`)
+- Service implementations (handle validation + API calls + DTO mapping + business logic)
+- Uses APIClient.shared singleton (not injected)
 
-**Presentation Layer**
-- ViewModels (@MainActor, @Published)
+**Presentation Layer** (`Screens/`)
+- ViewModels (@MainActor, @Published, inject Service)
 - Views (SwiftUI with best practices)
 - Loading/error states
 - Form validation
+- Optional UI components in `Components/` subfolder
 
 **Supporting**
-- DI registration
-- Unit tests
-- Mock objects
+- DI registration (ViewModel creation only in DIContainer)
+- Unit tests (ViewModel + Service)
+- Mock objects (MockService)
 - Extensions (if needed)
+
+**Not Generated** (Simple MVVM doesn't need these):
+- ❌ UseCase layer
+- ❌ Repository layer
+- ❌ Separate Mapper classes (mapping done inline in Service)
 
 ---
 
@@ -479,12 +488,21 @@ When you use prompts, Copilot generates:
 1. **Copy** `docs/` and `.github/` to your new project
 2. **Open** project in VS Code
 3. **Use Copilot commands** (Cmd + I):
-   - Start with `/setup-project`
-   - Then `/generate-login`
-   - Add features with `/generate-feature <FeatureName>`
-4. **Read** `docs/FEATURE_TEMPLATE.md` for complete example
+   - Start with `/setup-project` (generates infrastructure)
+   - Then `/generate-login` (creates Login with 3 layers)
+   - Add features with `/generate-feature <FeatureName>` (only 3 layers)
+4. **Read** `docs/ONBOARDING.md` for complete feature creation guide
 5. **See** `.github/copilot-instructions.md` for command details
+
+## 🎯 Key Points
+
+- ✅ **Simple MVVM**: Only 3 layers (View → ViewModel → Service)
+- ✅ **No Clean Architecture**: No UseCase, Repository, or Mapper layers
+- ✅ **Singletons**: APIClient.shared, TokenStore.shared (not injected)
+- ✅ **Service handles everything**: validation + API calls + DTO mapping + business logic
+- ✅ **DI for testing**: Services have protocols, ViewModels inject Services
+- ✅ **High test coverage**: ViewModel 90%+, Service 85%+
 
 ---
 
-**Happy coding with AI! 🤖✨**
+**Happy coding with Simple MVVM + AI! 🤖✨**

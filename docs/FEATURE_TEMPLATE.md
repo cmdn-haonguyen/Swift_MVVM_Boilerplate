@@ -1,10 +1,48 @@
 # Feature Template: Login Screen
 
-This document provides a complete, copy-paste template for implementing a Login feature following the boilerplate architecture. Use this as a starting point for any new feature.
+This document provides a **complete, production-ready** implementation of a Login feature following **MVVM pattern** (without Clean Architecture). Use this as a reference when creating new features.
 
 ---
 
-## 1. Domain Layer
+## 📋 Feature Overview
+
+**Feature**: User Login
+**User Story**: As a user, I want to login with email and password so that I can access my account.
+
+**Requirements**:
+- API Endpoint: `POST /api/auth/login`
+- Input Fields: Email, Password
+- Validations: Email format, password minimum length
+- Actions: Login, Forgot Password
+- States: Idle, Loading, Success, Error
+
+---
+
+## 📁 File Structure
+
+```
+Swift_MVVM_Boilerplate/
+├── Models/
+│   ├── User.swift                       # Domain model
+│   └── DTOs/
+│       └── LoginResponseDTO.swift       # API response DTO
+│
+├── Services/
+│   ├── AuthService.swift                # Auth service implementation
+│   └── Protocols/
+│       └── AuthServiceProtocol.swift    # Auth service protocol
+│
+└── Screens/
+    └── Login/
+        ├── LoginView.swift              # SwiftUI View
+        ├── LoginViewModel.swift         # ViewModel
+        └── Components/
+            └── LoginButton.swift        # Custom button (optional)
+```
+
+---
+
+## 1. Models Layer
 
 ### 1.1 Entity (Domain Model)
 

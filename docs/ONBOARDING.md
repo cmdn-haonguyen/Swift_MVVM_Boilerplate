@@ -56,14 +56,22 @@ open Swift_MVVM_Boilerplate.xcodeproj
 
 ```
 Swift_MVVM_Boilerplate/
-├── Modules/              # Feature modules (Login, Home, Profile, etc.)
+├── App/                  # App entry point
+├── Screens/              # Feature screens (Login, Home, Profile, etc.)
 │   └── Login/            # Example feature
-│       ├── Presentation/ # Views & ViewModels
-│       ├── Domain/       # UseCases & Entities
-│       └── Data/         # Repositories, Services, DTOs
+│       ├── LoginView.swift         # SwiftUI View
+│       ├── LoginViewModel.swift    # ViewModel
+│       └── Components/             # Feature-specific components
+├── Models/               # Domain models & DTOs
+│   ├── User.swift
+│   └── DTOs/
+├── Services/             # Business logic & API calls
+│   ├── AuthService.swift
+│   └── Protocols/
 ├── Core/
 │   ├── DI/               # Dependency injection container
 │   ├── Network/          # API client
+│   ├── Storage/          # UserDefaults, Keychain
 │   └── Extensions/       # Shared utilities
 ├── Navigation/           # Routing & coordinators
 ├── Theme/                # Design system
@@ -74,113 +82,121 @@ Swift_MVVM_Boilerplate/
 
 ## 4. Creating Your First Feature
 
-Let's create a **Login** screen step-by-step.
+Let's create a **Login** screen step-by-step using simple MVVM.
 
 ### Step 1: Create Folder Structure
 ```bash
-mkdir -p Swift_MVVM_Boilerplate/Modules/Login/{Presentation,Domain,Data}
-mkdir -p Swift_MVVM_Boilerplate/Modules/Login/Presentation/{Views,ViewModels}
-mkdir -p Swift_MVVM_Boilerplate/Modules/Login/Domain/{UseCases,Entities}
-mkdir -p Swift_MVVM_Boilerplate/Modules/Login/Data/{Repositories,Services,DTOs,Mappers}
+mkdir -p Swift_MVVM_Boilerplate/Screens/Login/Components
+mkdir -p Swift_MVVM_Boilerplate/Models/DTOs
+mkdir -p Swift_MVVM_Boilerplate/Services/Protocols
 ```
 
-### Step 2: Define Domain Layer
+### Step 2: Define Model Layer
 
-#### Entity
+#### Domain Model
 ```swift
-// Modules/Login/Domain/Entities/User.swift
-struct User: Identifiable {
+// Models/User.swift
+struct User: Identifiable, Codable {
     let id: String
     let email: String
     let name: String?
+    let avatarURL: String?
 }
 ```
 
-#### UseCase Protocol
+#### DTO (API Response)
 ```swift
-// Modules/Login/Domain/UseCases/LoginUseCaseProtocol.swift
-protocol LoginUseCaseProtocol {
-    func execute(email: String, password: String) async throws -> User
+// Models/DTOs/LoginResponseDTO.swift
+struct LoginResponseDTO: Codable {
+    let token: String
+    let user: UserDTO
 }
-```
 
-#### UseCase Implementation
-```swift
-// Modules/Login/Domain/UseCases/LoginUseCase.swift
-final class LoginUseCase: LoginUseCaseProtocol {
-    private let repository: AuthRepositoryProtocol
+struct UserDTO: Codable {
+    let id: String
+    let email: String
+    let name: String?
+    let avatarURL: String?
     
-    init(repository: AuthRepositoryProtocol) {
-        self.repository = repository
+    enum CodingKeys: String, CodingKey {
+        case id, email, name
+        case avatarURL = "avatar_url"
+    }
+}
+```
+
+### Step 3: Define Service Layer
+
+#### Service Protocol
+```swift
+// Services/Protocols/AuthServiceProtocol.swift
+protocol AuthServiceProtocol {
+    func login(email: String, password: String) async throws -> User
+    func logout() async throws
+}
+```
+
+#### Service Implementation
+```swift
+// Services/AuthService.swift
+final class AuthService: AuthServiceProtocol {
+    private let apiClient: APIClient
+    private let tokenStore: TokenStoreProtocol
+    
+    init(apiClient: APIClient, tokenStore: TokenStoreProtocol) {
+        self.apiClient = apiClient
+        self.tokenStore = tokenStore
     }
     
-    func execute(email: String, password: String) async throws -> User {
+    func login(email: String, password: String) async throws -> User {
         // Validate inputs
         guard !email.isEmpty, email.contains("@") else {
             throw AuthError.invalidEmail
         }
+        guard password.count >= 6 else {
+            throw AuthError.passwordTooShort
+        }
         
-        // Call repository
-        return try await repository.authenticate(email: email, password: password)
-    }
-}
-```
-
-### Step 3: Define Data Layer
-
-#### DTO
-```swift
-// Modules/Login/Data/DTOs/LoginResponseDTO.swift
-struct LoginResponseDTO: Decodable {
-    let userId: String
-    let email: String
-    let name: String?
-    let accessToken: String
-}
-```
-
-#### Service
-```swift
-// Modules/Login/Data/Services/AuthRemoteService.swift
-protocol AuthRemoteServiceProtocol {
-    func login(email: String, password: String) async throws -> LoginResponseDTO
-}
-
-final class AuthRemoteService: AuthRemoteServiceProtocol {
-    private let apiClient: APIClientProtocol
-    
-    init(apiClient: APIClientProtocol) {
-        self.apiClient = apiClient
-    }
-    
-    func login(email: String, password: String) async throws -> LoginResponseDTO {
+        // Make API call
         let endpoint = Endpoint(
-            path: "auth/login",
+            path: "/api/auth/login",
             method: .post,
             body: ["email": email, "password": password]
         )
-        return try await apiClient.request(endpoint)
-    }
-}
-```
-
-#### Repository
-```swift
-// Modules/Login/Data/Repositories/AuthRepository.swift
-protocol AuthRepositoryProtocol {
-    func authenticate(email: String, password: String) async throws -> User
-}
-
-final class AuthRepository: AuthRepositoryProtocol {
-    private let remoteService: AuthRemoteServiceProtocol
-    
-    init(remoteService: AuthRemoteServiceProtocol) {
-        self.remoteService = remoteService
+        
+        let dto: LoginResponseDTO = try await apiClient.request(endpoint)
+        
+        // Save token
+        try tokenStore.save(dto.token)
+        
+        // Map DTO to domain model
+        return User(
+            id: dto.user.id,
+            email: dto.user.email,
+            name: dto.user.name,
+            avatarURL: dto.user.avatarURL
+        )
     }
     
-    func authenticate(email: String, password: String) async throws -> User {
-        let dto = try await remoteService.login(email: email, password: password)
-        return User(id: dto.userId, email: dto.email, name: dto.name)
+    func logout() async throws {
+        try tokenStore.delete()
+    }
+}
+
+enum AuthError: LocalizedError {
+    case invalidEmail
+    case passwordTooShort
+    case invalidCredentials
+    
+    var errorDescription: String? {
+        switch self {
+        case .invalidEmail:
+            return "Please enter a valid email address"
+        case .passwordTooShort:
+            return "Password must be at least 6 characters"
+        case .invalidCredentials:
+            return "Invalid email or password"
+        }
     }
 }
 ```
@@ -189,75 +205,106 @@ final class AuthRepository: AuthRepositoryProtocol {
 
 #### ViewModel
 ```swift
-// Modules/Login/Presentation/ViewModels/LoginViewModel.swift
+// Screens/Login/LoginViewModel.swift
 @MainActor
 final class LoginViewModel: ObservableObject {
-    @Published var email: String = ""
-    @Published var password: String = ""
-    @Published private(set) var isLoading: Bool = false
+    // Published properties
+    @Published var email = ""
+    @Published var password = ""
+    @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
+    @Published private(set) var isLoginSuccess = false
     
-    private let loginUseCase: LoginUseCaseProtocol
+    // Dependencies
+    private let authService: AuthServiceProtocol
     
-    init(loginUseCase: LoginUseCaseProtocol) {
-        self.loginUseCase = loginUseCase
+    // Computed properties
+    var isLoginEnabled: Bool {
+        !email.isEmpty && !password.isEmpty && !isLoading
+    }
+    
+    init(authService: AuthServiceProtocol) {
+        self.authService = authService
     }
     
     func login() async {
         isLoading = true
-        defer { isLoading = false }
+        errorMessage = nil
         
         do {
-            let user = try await loginUseCase.execute(email: email, password: password)
+            let user = try await authService.login(email: email, password: password)
+            isLoginSuccess = true
             print("✅ Logged in as \(user.email)")
         } catch {
             errorMessage = error.localizedDescription
         }
+        
+        isLoading = false
     }
 }
 ```
 
 #### View
 ```swift
-// Modules/Login/Presentation/Views/LoginView.swift
+// Screens/Login/LoginView.swift
 struct LoginView: View {
     @StateObject private var viewModel = DIContainer.shared.makeLoginViewModel()
     
     var body: some View {
         VStack(spacing: 20) {
+            Text("Welcome Back")
+                .font(.largeTitle)
+                .bold()
+            
             TextField("Email", text: $viewModel.email)
                 .textFieldStyle(.roundedBorder)
                 .autocapitalization(.none)
+                .keyboardType(.emailAddress)
             
             SecureField("Password", text: $viewModel.password)
                 .textFieldStyle(.roundedBorder)
             
-            Button("Login") {
-                Task { await viewModel.login() }
-            }
-            .disabled(viewModel.isLoading)
-            
             if let error = viewModel.errorMessage {
                 Text(error)
                     .foregroundColor(.red)
+                    .font(.caption)
             }
+            
+            Button("Login") {
+                Task { await viewModel.login() }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!viewModel.isLoginEnabled)
         }
         .padding()
+        .overlay {
+            if viewModel.isLoading {
+                ProgressView()
+                    .scaleEffect(1.5)
+            }
+        }
     }
+}
+
+#Preview {
+    LoginView()
 }
 ```
 
 ### Step 5: Register in DI Container
 
 ```swift
-// Core/DI/DIContainer+Login.swift
+// Core/DI/DIContainer.swift
 extension DIContainer {
     func makeLoginViewModel() -> LoginViewModel {
-        let apiClient = DefaultAPIClient(baseURL: URL(string: "https://api.example.com")!)
-        let remoteService = AuthRemoteService(apiClient: apiClient)
-        let repository = AuthRepository(remoteService: remoteService)
-        let useCase = LoginUseCase(repository: repository)
-        return LoginViewModel(loginUseCase: useCase)
+        let authService = makeAuthService()
+        return LoginViewModel(authService: authService)
+    }
+    
+    private func makeAuthService() -> AuthServiceProtocol {
+        let apiClient = APIClient.shared
+        let tokenStore = KeychainTokenStore()
+        return AuthService(apiClient: apiClient, tokenStore: tokenStore)
     }
 }
 ```
@@ -281,15 +328,15 @@ NavigationStack {
 
 ## 5. Testing Your Feature
 
-### Unit Test Example
+### ViewModel Test Example
 ```swift
 // LoginTests/LoginViewModelTests.swift
 @MainActor
 final class LoginViewModelTests: XCTestCase {
     func testLoginSuccess() async {
         // Given
-        let mockUseCase = MockLoginUseCase()
-        let viewModel = LoginViewModel(loginUseCase: mockUseCase)
+        let mockService = MockAuthService()
+        let viewModel = LoginViewModel(authService: mockService)
         viewModel.email = "test@example.com"
         viewModel.password = "password123"
         
@@ -297,7 +344,65 @@ final class LoginViewModelTests: XCTestCase {
         await viewModel.login()
         
         // Then
+        XCTAssertTrue(viewModel.isLoginSuccess)
         XCTAssertNil(viewModel.errorMessage)
+        XCTAssertFalse(viewModel.isLoading)
+    }
+    
+    func testLoginFailure_InvalidEmail() async {
+        // Given
+        let mockService = MockAuthService(shouldFail: true)
+        let viewModel = LoginViewModel(authService: mockService)
+        viewModel.email = "invalid"
+        viewModel.password = "password123"
+        
+        // When
+        await viewModel.login()
+        
+        // Then
+        XCTAssertFalse(viewModel.isLoginSuccess)
+        XCTAssertNotNil(viewModel.errorMessage)
+    }
+}
+
+// Mock
+class MockAuthService: AuthServiceProtocol {
+    var shouldFail = false
+    
+    init(shouldFail: Bool = false) {
+        self.shouldFail = shouldFail
+    }
+    
+    func login(email: String, password: String) async throws -> User {
+        if shouldFail {
+            throw AuthError.invalidCredentials
+        }
+        return User(id: "1", email: email, name: "Test User", avatarURL: nil)
+    }
+    
+    func logout() async throws {}
+}
+```
+
+### Service Test Example
+```swift
+// LoginTests/AuthServiceTests.swift
+final class AuthServiceTests: XCTestCase {
+    func testLoginValidation_InvalidEmail() async {
+        // Given
+        let mockAPIClient = MockAPIClient()
+        let mockTokenStore = MockTokenStore()
+        let service = AuthService(apiClient: mockAPIClient, tokenStore: mockTokenStore)
+        
+        // When/Then
+        do {
+            _ = try await service.login(email: "invalid", password: "password123")
+            XCTFail("Should throw error")
+        } catch AuthError.invalidEmail {
+            // Success
+        } catch {
+            XCTFail("Wrong error type")
+        }
     }
 }
 ```
@@ -308,35 +413,38 @@ final class LoginViewModelTests: XCTestCase {
 
 When implementing a new feature, ensure:
 
-- [ ] **Domain Layer**
-  - [ ] Entity/Model defined
-  - [ ] UseCase protocol created
-  - [ ] UseCase implementation with validation
-  - [ ] Domain errors defined
+- [ ] **Model Layer**
+  - [ ] Domain model defined (e.g., `User`, `Product`)
+  - [ ] DTOs created for API responses (if needed)
+  - [ ] Models conform to `Codable` and `Identifiable`
 
-- [ ] **Data Layer**
-  - [ ] DTOs created for API responses
-  - [ ] Mapper to convert DTO → Entity
+- [ ] **Service Layer**
   - [ ] Service protocol defined
-  - [ ] Service implementation
-  - [ ] Repository protocol defined
-  - [ ] Repository implementation
+  - [ ] Service implementation with business logic
+  - [ ] Input validation included
+  - [ ] Error handling with typed errors
+  - [ ] API calls via APIClient
 
 - [ ] **Presentation Layer**
   - [ ] ViewModel with `@Published` properties
+  - [ ] ViewModel marked with `@MainActor`
+  - [ ] Computed properties for derived state
   - [ ] View with proper SwiftUI components
   - [ ] Error handling UI
-  - [ ] Loading states
+  - [ ] Loading states with ProgressView
+  - [ ] SwiftUI Preview added
 
 - [ ] **Testing**
-  - [ ] UseCase unit tests
   - [ ] ViewModel unit tests
-  - [ ] Repository tests (with mocks)
+  - [ ] Service unit tests
+  - [ ] Mock services created
+  - [ ] Test both success and failure cases
 
 - [ ] **Integration**
   - [ ] Registered in DIContainer
   - [ ] Added to navigation/routing
   - [ ] Tested on simulator
+  - [ ] SwiftLint passes
 
 ---
 

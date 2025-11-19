@@ -34,12 +34,13 @@ Requirements:
 - Navigation: Tap to view full image
 ```
 
-### What Gets Generated:
-- `UserProfile` entity with all fields
-- `FetchUserProfileUseCase` for fetching data
-- `UserProfileViewModel` with loading/error states
-- `UserProfileView` with beautiful profile layout
-- Tests for all components
+### What Gets Generated (Simple MVVM - 3 layers):
+- Model: `UserProfile` with all fields (Models/)
+- DTO: `UserProfileDTO` (Models/DTOs/)
+- Service: `UserProfileService` - fetches data, maps DTO to Model (Services/)
+- ViewModel: `UserProfileViewModel` with loading/error states (Screens/UserProfile/)
+- View: `UserProfileView` with beautiful profile layout (Screens/UserProfile/)
+- Tests: ViewModel tests + Service tests with MockUserProfileService
 
 ---
 
@@ -70,13 +71,13 @@ Requirements:
   * 500: Server error
 ```
 
-### What Gets Generated:
-- `UpdateProfileUseCase` with validation logic
-- `EditProfileViewModel` with form validation
-- `EditProfileView` with text fields and image picker
-- Validation helpers
-- Image upload handling
-- Complete test suite
+### What Gets Generated (Simple MVVM - 3 layers):
+- Model: `UserProfile` (Models/)
+- DTO: `UpdateProfileRequestDTO`, `UpdateProfileResponseDTO` (Models/DTOs/)
+- Service: `ProfileService` - handles validation + API call + image upload + DTO mapping (Services/)
+- ViewModel: `EditProfileViewModel` with form validation (Screens/EditProfile/)
+- View: `EditProfileView` with text fields and image picker (Screens/EditProfile/)
+- Tests: ViewModel tests + Service tests with MockProfileService
 
 ---
 
@@ -107,14 +108,15 @@ Requirements:
 - Empty state: "No products found"
 ```
 
-### What Gets Generated:
-- `Product` entity
-- `FetchProductsUseCase` with pagination support
-- `ProductListViewModel` with infinite scroll logic
-- `ProductListView` with List and loading states
-- `ProductCardView` component
-- Skeleton loader views
-- Pagination tests
+### What Gets Generated (Simple MVVM - 3 layers):
+- Model: `Product` (Models/)
+- DTO: `ProductListResponseDTO` with pagination info (Models/DTOs/)
+- Service: `ProductService` - handles API call with pagination + DTO mapping (Services/)
+- ViewModel: `ProductListViewModel` with infinite scroll logic (Screens/ProductList/)
+- View: `ProductListView` with List and loading states (Screens/ProductList/)
+- Component: `ProductCardView` (Screens/ProductList/Components/)
+- Component: Skeleton loader views
+- Tests: ViewModel tests + Service tests with pagination scenarios
 
 ---
 
@@ -154,14 +156,14 @@ Requirements:
   * Show overdue badge if past due date
 ```
 
-### What Gets Generated:
-- `Task` entity with all fields
-- 5 UseCases: Fetch, FetchSingle, Create, Update, Delete
-- `TaskManagerViewModel` with CRUD operations
-- `TaskListView` with filtering and sorting
-- `TaskDetailView` for viewing/editing
-- `AddTaskView` for creating new tasks
-- Complete test coverage
+### What Gets Generated (Simple MVVM - 3 layers):
+- Model: `Task` with all fields (Models/)
+- DTOs: `TaskDTO`, `CreateTaskDTO`, `UpdateTaskDTO` (Models/DTOs/)
+- Service: `TaskService` - handles all CRUD operations, validation, DTO mapping (Services/)
+  - Methods: fetchTasks(), fetchTask(id:), createTask(), updateTask(), deleteTask()
+- ViewModel: `TaskManagerViewModel` with CRUD operations, filtering, sorting (Screens/TaskManager/)
+- Views: `TaskListView`, `TaskDetailView`, `AddTaskView` (Screens/TaskManager/)
+- Tests: ViewModel tests + Service tests covering all CRUD operations
 
 ---
 
@@ -205,14 +207,14 @@ Requirements:
   * Observe changes and apply immediately
 ```
 
-### What Gets Generated:
-- `AppSettings` entity
-- `SettingsRepository` using UserDefaults
-- `SaveSettingsUseCase`, `LoadSettingsUseCase`, `ResetSettingsUseCase`
-- `AppSettingsViewModel` with reactive updates
-- `AppSettingsView` with sections and toggles
-- Settings persistence logic
-- Tests with mocked UserDefaults
+### What Gets Generated (Simple MVVM - 3 layers):
+- Model: `AppSettings` (Models/)
+- Service: `SettingsService` - handles save/load/reset using UserDefaults.shared (Services/)
+  - No API calls, pure local storage
+  - Methods: loadSettings(), saveSettings(), resetToDefaults()
+- ViewModel: `AppSettingsViewModel` with reactive updates (Screens/AppSettings/)
+- View: `AppSettingsView` with sections and toggles (Screens/AppSettings/)
+- Tests: ViewModel tests + Service tests with mocked UserDefaults
 
 ---
 
@@ -257,16 +259,14 @@ Requirements:
   * No products: "No products available"
 ```
 
-### What Gets Generated:
-- `Product` entity with filter fields
-- `ProductFilter` model for filter state
-- `SearchProductsUseCase` with filtering logic
-- `ProductCatalogViewModel` with search and filter state
-- `ProductCatalogView` with search bar
-- `FilterSheetView` with all filter options
-- Debounce logic for search
-- Filter state management
-- Complete test suite
+### What Gets Generated (Simple MVVM - 3 layers):
+- Models: `Product`, `ProductFilter` for filter state (Models/)
+- DTO: `ProductSearchResponseDTO` (Models/DTOs/)
+- Service: `ProductService` - handles search API with query parameters + DTO mapping (Services/)
+  - Method: searchProducts(query:, filters:) with all filter parameters
+- ViewModel: `ProductCatalogViewModel` with search, filter state, debounce logic (Screens/ProductCatalog/)
+- Views: `ProductCatalogView` with search bar, `FilterSheetView` (Screens/ProductCatalog/)
+- Tests: ViewModel tests + Service tests with search/filter scenarios
 
 ---
 
@@ -354,17 +354,17 @@ Requirements:
 - Validation error: Highlight field, show inline error
 ```
 
-### What Gets Generated:
-- Multi-step form architecture
-- State machine for step navigation
-- All UseCases for validation and processing
-- Step-by-step ViewModels
-- Individual views for each step
-- Progress indicator
-- Form validation logic
-- Draft saving mechanism
-- Complete error handling
-- Comprehensive tests
+### What Gets Generated (Simple MVVM - 3 layers):
+- Models: `Order`, `ShippingAddress`, `PaymentMethod` (Models/)
+- DTOs: `ValidateOrderDTO`, `CheckoutRequestDTO`, `CheckoutResponseDTO` (Models/DTOs/)
+- Service: `OrderService` - handles validation, checkout, shipping calculation (Services/)
+  - Methods: validateOrder(), calculateShipping(), processCheckout()
+  - All business logic and validation in Service
+- ViewModel: `OrderCheckoutViewModel` with multi-step state machine (Screens/OrderCheckout/)
+- Views: Individual views for each step (Screens/OrderCheckout/)
+  - `CartReviewView`, `ShippingAddressView`, `PaymentMethodView`, `OrderReviewView`, `ConfirmationView`
+- Component: Progress indicator
+- Tests: ViewModel tests (step navigation) + Service tests (validation, checkout)
 
 ---
 
@@ -433,17 +433,16 @@ Requirements:
   * Sync on reconnect
 ```
 
-### What Gets Generated:
-- `Message` entity with different types
-- WebSocket manager
-- Message queue for offline support
-- UseCases: Send, Load, MarkRead, Upload
-- `ChatConversationViewModel` with real-time updates
-- `ChatConversationView` with message list
-- `MessageBubbleView` component
-- `TypingIndicatorView`
-- Image picker and upload logic
-- Complete test suite with WebSocket mocks
+### What Gets Generated (Simple MVVM - 3 layers):
+- Model: `Message` with different types (Models/)
+- DTOs: `MessageDTO`, `SendMessageRequestDTO` (Models/DTOs/)
+- Service: `ChatService` - handles REST API + WebSocket + offline queue + image upload (Services/)
+  - Methods: loadMessages(), sendMessage(), markAsRead(), uploadImage()
+  - WebSocket connection management built into Service
+  - Offline message queue in Service
+- ViewModel: `ChatConversationViewModel` with real-time updates (Screens/ChatConversation/)
+- Views: `ChatConversationView`, `MessageBubbleView`, `TypingIndicatorView` (Screens/ChatConversation/)
+- Tests: ViewModel tests + Service tests with WebSocket mocks
 
 ---
 
@@ -519,22 +518,18 @@ Requirements:
   * Offline mode with cached data
 ```
 
-### What Gets Generated:
-- Multiple entities: DashboardSummary, Activity, ChartData, Alert
-- Multiple UseCases for each widget
-- `DashboardViewModel` managing all widgets
-- Individual widget ViewModels
-- `DashboardView` with grid layout
-- Widget components:
-  - `StatsCardView`
-  - `RevenueChartView`
-  - `ActivityListView`
-  - `AlertsView`
-  - `QuickActionsView`
-- Skeleton loaders
-- Auto-refresh logic
-- Caching mechanism
-- Complete test coverage
+### What Gets Generated (Simple MVVM - 3 layers):
+- Models: `DashboardSummary`, `Activity`, `ChartData`, `Alert` (Models/)
+- DTOs: Separate DTOs for each API response (Models/DTOs/)
+- Service: `DashboardService` - handles all API calls, caching, DTO mapping (Services/)
+  - Methods: fetchSummary(), fetchActivities(), fetchChartData(), fetchAlerts()
+  - Built-in caching and auto-refresh logic
+- ViewModel: `DashboardViewModel` managing all widgets state (Screens/Dashboard/)
+- View: `DashboardView` with grid layout (Screens/Dashboard/)
+- Components: (Screens/Dashboard/Components/)
+  - `StatsCardView`, `RevenueChartView`, `ActivityListView`, `AlertsView`, `QuickActionsView`
+  - Skeleton loaders
+- Tests: ViewModel tests + Service tests with caching scenarios
 
 ---
 
@@ -636,28 +631,20 @@ Requirements:
 - Sync when back online
 ```
 
-### What Gets Generated:
-- `CartItem`, `Cart` entities with business logic
-- Multiple UseCases: Fetch, Add, Update, Remove, Clear, ApplyCoupon
-- `ShoppingCartViewModel` with:
-  - Cart state management
-  - Debounced quantity updates
-  - Coupon validation
-  - Total calculation
-  - Loading states per action
-- `ShoppingCartView` with:
-  - Item list with animations
-  - Quantity controls
-  - Summary section
-  - Coupon input
-  - Empty state
-- `CartItemCardView` component
-- `CartSummaryView` component
-- Debounce mechanism
-- Complete error handling
-- Offline support
-- Animations
-- Comprehensive test suite with all scenarios
+### What Gets Generated (Simple MVVM - 3 layers):
+- Models: `CartItem`, `Cart` with business logic (Models/)
+- DTOs: `CartResponseDTO`, `AddItemRequestDTO`, `UpdateItemRequestDTO` (Models/DTOs/)
+- Service: `CartService` - handles all CRUD + coupon + calculations (Services/)
+  - Methods: fetchCart(), addItem(), updateQuantity(), removeItem(), clearCart(), applyCoupon()
+  - All business logic: stock validation, total calculation, debouncing
+  - Offline support with caching
+- ViewModel: `ShoppingCartViewModel` with cart state, debounced updates (Screens/ShoppingCart/)
+- View: `ShoppingCartView` with animations (Screens/ShoppingCart/)
+- Components: (Screens/ShoppingCart/Components/)
+  - `CartItemCardView`
+  - `CartSummaryView`
+  - Empty state view
+- Tests: ViewModel tests + Service tests covering all scenarios (debounce, validation, offline)
 
 ---
 

@@ -1,17 +1,38 @@
 # Networking
 
 ## Design Principles
-- Generic, reusable `APIClient` protocol.
+- Generic, reusable `APIClient` for all network requests.
 - `Endpoint` struct encapsulates request details (path, method, query, body).
 - Decode responses using `Decodable` DTOs.
-- Map DTOs to domain entities in separate Mapper layer.
+- Map DTOs to domain models in Service layer (when needed).
 - Handle errors gracefully with typed domain errors.
+- Services handle both API calls and business logic.
 
-## APIClient Protocol
+## APIClient
+
+The APIClient is a singleton that handles all network communication.
 
 ```swift
-protocol APIClientProtocol {
-    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T
+final class APIClient {
+    static let shared = APIClient()
+    
+    private let baseURL: URL
+    private let session: URLSession
+    private let decoder: JSONDecoder
+    
+    private init() {
+        self.baseURL = Config.apiBaseURL
+        self.session = URLSession.shared
+        self.decoder = JSONDecoder()
+        
+        // Configure decoder
+        self.decoder.dateDecodingStrategy = .iso8601
+        self.decoder.keyDecodingStrategy = .convertFromSnakeCase
+    }
+    
+    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
+        // Implementation below
+    }
 }
 ```
 
@@ -35,26 +56,10 @@ struct Endpoint {
 }
 ```
 
-## Default APIClient Implementation
+## APIClient Implementation
 
 ```swift
-final class DefaultAPIClient: APIClientProtocol {
-    private let baseURL: URL
-    private let session: URLSession
-    private let decoder: JSONDecoder
-    
-    init(baseURL: URL, 
-         session: URLSession = .shared,
-         decoder: JSONDecoder = JSONDecoder()) {
-        self.baseURL = baseURL
-        self.session = session
-        self.decoder = decoder
-        
-        // Configure decoder
-        self.decoder.dateDecodingStrategy = .iso8601
-        self.decoder.keyDecodingStrategy = .convertFromSnakeCase
-    }
-    
+extension APIClient {
     func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
         let request = try buildRequest(from: endpoint)
         
@@ -93,13 +98,21 @@ final class DefaultAPIClient: APIClientProtocol {
         var request = URLRequest(url: url)
         request.httpMethod = endpoint.method.rawValue
         
-        // Add headers
+        // Add default headers
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        
+        // Add auth token if available
+        if let token = TokenStore.shared.getAccessToken() {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        
+        // Add custom headers
         endpoint.headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
         
         // Add body
         if let body = endpoint.body {
             request.httpBody = try JSONEncoder().encode(AnyEncodable(body))
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         
         return request
@@ -107,7 +120,7 @@ final class DefaultAPIClient: APIClientProtocol {
 }
 
 // Helper to encode any Encodable
-struct AnyEncodable: Encodable {
+private struct AnyEncodable: Encodable {
     private let _encode: (Encoder) throws -> Void
     
     init(_ wrapped: Encodable) {
@@ -157,108 +170,314 @@ extension NetworkError: LocalizedError {
 
 ## Login Example Usage
 
-### 1. Remote Service
+### 1. Define DTOs
 
 ```swift
-protocol AuthRemoteServiceProtocol {
-    func login(email: String, password: String) async throws -> LoginResponseDTO
-}
-
-final class AuthRemoteService: AuthRemoteServiceProtocol {
-    private let apiClient: APIClientProtocol
-    
-    init(apiClient: APIClientProtocol) {
-        self.apiClient = apiClient
-    }
-    
-    func login(email: String, password: String) async throws -> LoginResponseDTO {
-        let credentials = LoginRequestDTO(email: email, password: password)
-        let endpoint = Endpoint(
-            path: "auth/login",
-            method: .post,
-            body: credentials
-        )
-        return try await apiClient.request(endpoint)
-    }
-}
-```
-
-### 2. DTOs
-
-```swift
-struct LoginRequestDTO: Encodable {
-    let email: String
-    let password: String
-}
-
+// Models/DTOs/LoginResponseDTO.swift
 struct LoginResponseDTO: Decodable {
-    let userId: String
+    let token: String
+    let user: UserDTO
+}
+
+struct UserDTO: Decodable {
+    let id: String
     let email: String
-    let accessToken: String
-    let refreshToken: String
-    let expiresAt: Date
-}
-```
-
-### 3. Repository Layer
-
-```swift
-protocol AuthRepositoryProtocol {
-    func authenticate(email: String, password: String) async throws -> User
-}
-
-final class AuthRepository: AuthRepositoryProtocol {
-    private let remoteService: AuthRemoteServiceProtocol
-    private let tokenStore: TokenStoreProtocol
+    let name: String?
+    let avatarURL: String?
     
-    init(remoteService: AuthRemoteServiceProtocol, tokenStore: TokenStoreProtocol) {
-        self.remoteService = remoteService
-        self.tokenStore = tokenStore
-    }
-    
-    func authenticate(email: String, password: String) async throws -> User {
-        let response = try await remoteService.login(email: email, password: password)
-        
-        // Store tokens
-        try tokenStore.save(accessToken: response.accessToken, 
-                           refreshToken: response.refreshToken)
-        
-        // Map to domain entity
-        return LoginResponseMapper.map(response)
+    enum CodingKeys: String, CodingKey {
+        case id, email, name
+        case avatarURL = "avatar_url"
     }
 }
 ```
 
-## Authentication Headers
+### 2. Service Layer
 
-For authenticated requests, add an interceptor:
+Services handle both API calls and business logic.
 
 ```swift
-final class AuthenticatedAPIClient: APIClientProtocol {
-    private let baseClient: APIClientProtocol
-    private let tokenStore: TokenStoreProtocol
+// Services/Protocols/AuthServiceProtocol.swift
+protocol AuthServiceProtocol {
+    func login(email: String, password: String) async throws -> User
+    func logout() async throws
+}
+
+// Services/AuthService.swift
+final class AuthService: AuthServiceProtocol {
+    private let apiClient: APIClient
+    private let tokenStore: TokenStore
     
-    init(baseClient: APIClientProtocol, tokenStore: TokenStoreProtocol) {
-        self.baseClient = baseClient
+    init(apiClient: APIClient = .shared, 
+         tokenStore: TokenStore = .shared) {
+        self.apiClient = apiClient
         self.tokenStore = tokenStore
     }
     
-    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
-        var authenticatedEndpoint = endpoint
-        
-        if let token = try? tokenStore.getAccessToken() {
-            authenticatedEndpoint.headers["Authorization"] = "Bearer \(token)"
+    func login(email: String, password: String) async throws -> User {
+        // 1. Validate inputs
+        guard !email.isEmpty, email.contains("@") else {
+            throw AuthError.invalidEmail
+        }
+        guard password.count >= 6 else {
+            throw AuthError.passwordTooShort
         }
         
-        return try await baseClient.request(authenticatedEndpoint)
+        // 2. Make API call
+        let endpoint = Endpoint(
+            path: "/api/auth/login",
+            method: .post,
+            body: ["email": email, "password": password]
+        )
+        
+        let dto: LoginResponseDTO = try await apiClient.request(endpoint)
+        
+        // 3. Store token
+        try tokenStore.save(dto.token)
+        
+        // 4. Map DTO to domain model
+        return User(
+            id: dto.user.id,
+            email: dto.user.email,
+            name: dto.user.name,
+            avatarURL: dto.user.avatarURL
+        )
     }
+    
+    func logout() async throws {
+        try tokenStore.delete()
+    }
+}
+
+enum AuthError: LocalizedError {
+    case invalidEmail
+    case passwordTooShort
+    case invalidCredentials
+    
+    var errorDescription: String? {
+        switch self {
+        case .invalidEmail:
+            return "Please enter a valid email address"
+        case .passwordTooShort:
+            return "Password must be at least 6 characters"
+        case .invalidCredentials:
+            return "Invalid email or password"
+        }
+    }
+}
+```
+
+### 3. ViewModel Usage
+
+```swift
+// Screens/Login/LoginViewModel.swift
+@MainActor
+final class LoginViewModel: ObservableObject {
+    @Published var email = ""
+    @Published var password = ""
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
+    
+    private let authService: AuthServiceProtocol
+    
+    init(authService: AuthServiceProtocol) {
+        self.authService = authService
+    }
+    
+    func login() async {
+        isLoading = true
+        errorMessage = nil
+        
+        do {
+            let user = try await authService.login(email: email, password: password)
+            // Navigate to home screen
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        
+        isLoading = false
+    }
+}
+```
+
+## Token Management
+
+Tokens are automatically added to requests in `buildRequest()` method:
+
+```swift
+// Core/Storage/TokenStore.swift
+final class TokenStore {
+    static let shared = TokenStore()
+    
+    private let keychain = KeychainManager.shared
+    private let tokenKey = "access_token"
+    
+    private init() {}
+    
+    func save(_ token: String) throws {
+        try keychain.save(token, forKey: tokenKey)
+    }
+    
+    func getAccessToken() -> String? {
+        try? keychain.get(tokenKey)
+    }
+    
+    func delete() throws {
+        try keychain.delete(tokenKey)
+    }
+}
+```
+
+The APIClient automatically adds the Bearer token to all requests:
+
+```swift
+// In buildRequest() method
+if let token = TokenStore.shared.getAccessToken() {
+    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+}
+```
+
+## Additional Examples
+
+### GET Request with Query Parameters
+
+```swift
+// Services/UserService.swift
+func getUser(id: String) async throws -> User {
+    let endpoint = Endpoint(
+        path: "/api/users/\(id)",
+        method: .get
+    )
+    
+    let dto: UserDTO = try await apiClient.request(endpoint)
+    
+    return User(
+        id: dto.id,
+        email: dto.email,
+        name: dto.name,
+        avatarURL: dto.avatarURL
+    )
+}
+
+// With query parameters
+func searchUsers(query: String) async throws -> [User] {
+    let endpoint = Endpoint(
+        path: "/api/users/search",
+        method: .get,
+        queryParameters: ["q": query, "limit": "20"]
+    )
+    
+    let dtos: [UserDTO] = try await apiClient.request(endpoint)
+    
+    return dtos.map { dto in
+        User(id: dto.id, email: dto.email, name: dto.name, avatarURL: dto.avatarURL)
+    }
+}
+```
+
+### POST Request with Body
+
+```swift
+func updateProfile(name: String, bio: String) async throws -> User {
+    let endpoint = Endpoint(
+        path: "/api/users/profile",
+        method: .put,
+        body: ["name": name, "bio": bio]
+    )
+    
+    let dto: UserDTO = try await apiClient.request(endpoint)
+    
+    return User(
+        id: dto.id,
+        email: dto.email,
+        name: dto.name,
+        avatarURL: dto.avatarURL
+    )
+}
+```
+
+### DELETE Request
+
+```swift
+func deleteAccount() async throws {
+    let endpoint = Endpoint(
+        path: "/api/users/me",
+        method: .delete
+    )
+    
+    // For endpoints that return no content
+    struct EmptyResponse: Decodable {}
+    let _: EmptyResponse = try await apiClient.request(endpoint)
 }
 ```
 
 ## Best Practices
-- Always use `async/await` for network calls (avoid completion handlers).
-- Decode at the service layer, map at the repository layer.
-- Never expose DTOs to ViewModels – use domain entities.
+
+### ✅ Do:
+- Always use `async/await` for network calls (no completion handlers).
+- Handle validation in Service layer before making API calls.
+- Map DTOs to domain models in Service layer.
+- Never expose DTOs to ViewModels – use domain models.
 - Handle network errors explicitly and convert to domain errors.
 - Use `JSONDecoder` configuration for date/key strategies.
-- Log requests/responses in debug mode (consider using OSLog or custom logger).
+- Store tokens securely in Keychain.
+- Add authentication headers automatically in APIClient.
+- Use protocol-based services for testability.
+
+### ❌ Don't:
+- Don't make API calls directly from ViewModels.
+- Don't expose APIClient to ViewModels.
+- Don't use completion handlers (use async/await).
+- Don't hardcode API URLs (use Config).
+- Don't store tokens in UserDefaults (use Keychain).
+- Don't ignore HTTP status codes.
+- Don't swallow errors silently.
+
+## Testing
+
+### Mock APIClient for Testing
+
+```swift
+// Tests/Mocks/MockAPIClient.swift
+final class MockAPIClient: APIClient {
+    var mockResponse: Any?
+    var shouldFail = false
+    var errorToThrow: Error?
+    
+    override func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
+        if shouldFail {
+            throw errorToThrow ?? NetworkError.unknown(NSError(domain: "test", code: -1))
+        }
+        
+        guard let response = mockResponse as? T else {
+            throw NetworkError.decodingFailed(NSError(domain: "test", code: -1))
+        }
+        
+        return response
+    }
+}
+```
+
+### Test Service with Mock
+
+```swift
+final class AuthServiceTests: XCTestCase {
+    func testLoginSuccess() async throws {
+        // Given
+        let mockAPIClient = MockAPIClient()
+        let mockResponse = LoginResponseDTO(
+            token: "mock_token",
+            user: UserDTO(id: "1", email: "test@example.com", name: "Test", avatarURL: nil)
+        )
+        mockAPIClient.mockResponse = mockResponse
+        
+        let service = AuthService(apiClient: mockAPIClient, tokenStore: MockTokenStore())
+        
+        // When
+        let user = try await service.login(email: "test@example.com", password: "password123")
+        
+        // Then
+        XCTAssertEqual(user.email, "test@example.com")
+    }
+}
+```

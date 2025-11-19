@@ -18,11 +18,11 @@ A production-ready Login screen with:
 - ✅ Email & password form with validation
 - ✅ Loading states and error handling
 - ✅ Secure token storage (Keychain)
-- ✅ Complete MVVM + Clean Architecture layers
-- ✅ Unit tests for all components
+- ✅ Simple MVVM architecture (View → ViewModel → Service)
+- ✅ Unit tests for ViewModel and Service
 - ✅ SwiftUI best practices
 
-**Reference**: Follow exactly the implementation in `docs/FEATURE_TEMPLATE.md`
+**Reference**: Follow the implementation guide in `docs/ONBOARDING.md`
 
 ---
 
@@ -64,35 +64,25 @@ Generate the Login feature with these specifications:
 
 ---
 
-## File Structure to Create
+## File Structure to Create (Simple MVVM)
 
 ```
-Modules/Login/
-├── Domain/
-│   ├── Entities/
-│   │   └── User.swift
-│   ├── UseCases/
-│   │   ├── LoginUseCaseProtocol.swift
-│   │   └── LoginUseCase.swift
-│   └── Errors/
-│       └── AuthError.swift
-├── Data/
-│   ├── DTOs/
-│   │   ├── LoginRequestDTO.swift
-│   │   └── LoginResponseDTO.swift
-│   ├── Mappers/
-│   │   └── LoginResponseMapper.swift
-│   ├── Services/
-│   │   ├── AuthRemoteServiceProtocol.swift
-│   │   └── AuthRemoteService.swift
-│   └── Repositories/
-│       ├── AuthRepositoryProtocol.swift
-│       └── AuthRepository.swift
-└── Presentation/
-    ├── ViewModels/
-    │   └── LoginViewModel.swift
-    └── Views/
-        └── LoginView.swift
+Screens/Login/
+├── LoginView.swift
+├── LoginViewModel.swift
+└── Components/
+    └── (optional UI components)
+
+Models/
+├── User.swift
+└── DTOs/
+    ├── LoginRequestDTO.swift
+    └── LoginResponseDTO.swift
+
+Services/
+├── Protocols/
+│   └── AuthServiceProtocol.swift
+└── AuthService.swift
 
 Core/
 ├── DI/
@@ -107,12 +97,9 @@ Extensions/
 {{PROJECT_NAME}}Tests/
 └── LoginTests/
     ├── LoginViewModelTests.swift
-    ├── LoginUseCaseTests.swift
-    ├── AuthRepositoryTests.swift
+    ├── AuthServiceTests.swift
     └── Mocks/
-        ├── MockLoginUseCase.swift
-        ├── MockAuthRepository.swift
-        ├── MockAuthRemoteService.swift
+        ├── MockAuthService.swift
         └── MockTokenStore.swift
 ```
 
@@ -120,12 +107,12 @@ Extensions/
 
 ## Code to Generate
 
-### 1. User Entity
+### 1. User Model
 
-**File**: `Modules/Login/Domain/Entities/User.swift`
+**File**: `Models/User.swift`
 
 ```swift
-struct User: Identifiable {
+struct User: Identifiable, Equatable {
     let id: String
     let email: String
     let name: String?
@@ -137,7 +124,7 @@ struct User: Identifiable {
 
 ### 2. AuthError
 
-**File**: `Modules/Login/Domain/Errors/AuthError.swift`
+**File**: `Models/AuthError.swift`
 
 ```swift
 enum AuthError: Error {
@@ -180,41 +167,117 @@ extension AuthError: LocalizedError {
 
 ---
 
-### 3. LoginUseCase
+### 3. DTOs
 
-**File**: `Modules/Login/Domain/UseCases/LoginUseCaseProtocol.swift`
-**File**: `Modules/Login/Domain/UseCases/LoginUseCase.swift`
+**File**: `Models/DTOs/LoginRequestDTO.swift`
+**File**: `Models/DTOs/LoginResponseDTO.swift`
 
-Follow the pattern from `docs/FEATURE_TEMPLATE.md` with full validation.
+```swift
+struct LoginRequestDTO: Encodable {
+    let email: String
+    let password: String
+}
+
+struct LoginResponseDTO: Decodable {
+    let userId: String
+    let email: String
+    let name: String?
+    let profileImageUrl: String?
+    let accessToken: String
+    let refreshToken: String
+    let expiresAt: String
+}
+```
 
 ---
 
-### 4. Data Layer
+### 4. AuthService
 
-Generate all DTOs, Mapper, Service, and Repository following `docs/FEATURE_TEMPLATE.md`.
+**File**: `Services/Protocols/AuthServiceProtocol.swift`
+**File**: `Services/AuthService.swift`
+
+Service handles: validation + API call + DTO mapping + token storage
+
+```swift
+protocol AuthServiceProtocol {
+    func login(email: String, password: String) async throws -> User
+}
+
+final class AuthService: AuthServiceProtocol {
+    func login(email: String, password: String) async throws -> User {
+        // 1. Validation
+        guard !email.isEmpty else { throw AuthError.emptyEmail }
+        guard email.isValidEmail else { throw AuthError.invalidEmail }
+        guard !password.isEmpty else { throw AuthError.emptyPassword }
+        guard password.count >= 6 else { throw AuthError.passwordTooShort }
+        
+        // 2. API Call
+        let request = LoginRequestDTO(email: email, password: password)
+        let endpoint = Endpoint(path: "/auth/login", method: .post, body: request)
+        let response: LoginResponseDTO = try await APIClient.shared.request(endpoint)
+        
+        // 3. Store Tokens
+        try TokenStore.shared.save(
+            accessToken: response.accessToken,
+            refreshToken: response.refreshToken
+        )
+        
+        // 4. DTO → Model Mapping
+        return User(
+            id: response.userId,
+            email: response.email,
+            name: response.name,
+            profileImageURL: URL(string: response.profileImageUrl ?? "")
+        )
+    }
+}
+```
 
 ---
 
 ### 5. LoginViewModel
 
-**File**: `Modules/Login/Presentation/ViewModels/LoginViewModel.swift`
+**File**: `Screens/Login/LoginViewModel.swift`
 
-Include:
-- `@Published var email: String`
-- `@Published var password: String`
-- `@Published private(set) var isLoading: Bool`
-- `@Published private(set) var errorMessage: String?`
-- `@Published private(set) var isLoginSuccessful: Bool`
-- Computed property: `isFormValid`
-- Computed property: `isLoginButtonEnabled`
-- Method: `func login() async`
-- Method: `func clearError()`
+```swift
+@MainActor
+final class LoginViewModel: ObservableObject {
+    @Published var email: String = ""
+    @Published var password: String = ""
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
+    @Published private(set) var isLoginSuccessful = false
+    
+    private let service: AuthServiceProtocol
+    
+    init(service: AuthServiceProtocol) {
+        self.service = service
+    }
+    
+    var isFormValid: Bool {
+        !email.isEmpty && email.isValidEmail && password.count >= 6
+    }
+    
+    func login() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        
+        do {
+            _ = try await service.login(email: email, password: password)
+            isLoginSuccessful = true
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+```
 
 ---
 
 ### 6. LoginView
 
-**File**: `Modules/Login/Presentation/Views/LoginView.swift`
+**File**: `Screens/Login/LoginView.swift`
 
 Include:
 - Logo/header section
@@ -262,17 +325,24 @@ extension String {
 
 **File**: `Core/DI/DIContainer+Login.swift`
 
-Register all dependencies following the pattern in `docs/DEPENDENCY_INJECTION.md`.
+```swift
+extension DIContainer {
+    func makeLoginViewModel() -> LoginViewModel {
+        LoginViewModel(service: AuthService())
+    }
+}
+```
+
+**Note**: Only register ViewModel. Service is created directly (uses APIClient.shared and TokenStore.shared).
 
 ---
 
 ### 10. Tests
 
 Generate complete test suite:
-- LoginViewModelTests (test success, failure, validation)
-- LoginUseCaseTests (test all validation rules)
-- AuthRepositoryTests (test mapping and token storage)
-- All mock objects
+- LoginViewModelTests (test success, failure, validation, loading states) - 90%+ coverage
+- AuthServiceTests (test validation, API calls, mapping, token storage) - 85%+ coverage
+- Mock objects: MockAuthService, MockTokenStore
 
 ---
 
@@ -281,27 +351,28 @@ Generate complete test suite:
 After generation, the Login screen should:
 
 - [ ] Build without errors
-- [ ] All tests pass
+- [ ] All tests pass (90%+ ViewModel, 85%+ Service)
 - [ ] Email validation works (format check)
 - [ ] Password validation works (minimum 6 chars)
 - [ ] Loading indicator shows during login
 - [ ] Error messages display correctly
 - [ ] Success state triggers navigation
 - [ ] No force unwraps in code
-- [ ] All protocols properly defined
+- [ ] Service protocol properly defined
 - [ ] SwiftUI preview works
+- [ ] Only 3 layers: View → ViewModel → Service
 
 ---
 
 ## References
 
-**Primary Reference**: `docs/FEATURE_TEMPLATE.md` - Contains the complete, copy-paste ready Login implementation.
+**Primary Reference**: `docs/ONBOARDING.md` - Complete feature creation guide with simple MVVM.
 
 Additional docs:
-- `docs/ARCHITECTURE.md`
-- `docs/DEPENDENCY_INJECTION.md`
-- `docs/NETWORKING.md`
-- `docs/TESTING.md`
+- `docs/ARCHITECTURE.md` - Simple 3-layer architecture
+- `docs/DEPENDENCY_INJECTION.md` - DI pattern (ViewModel creation only)
+- `docs/NETWORKING.md` - APIClient.shared singleton usage
+- `docs/TESTING.md` - Testing ViewModel and Service
 
 ---
 

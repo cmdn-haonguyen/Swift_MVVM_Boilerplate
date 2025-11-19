@@ -1,13 +1,14 @@
-A production-ready iOS boilerplate with **MVVM + Clean Architecture**, **SwiftUI**, and **GitHub Copilot integration** for automated code generation.
+A production-ready iOS boilerplate with **Simple MVVM Architecture** (3 layers), **SwiftUI**, and **GitHub Copilot integration** for automated code generation.
 
 
 ## 🎯 What Makes This Special?
 
-1. ✅ **AI Commands with Auto-Detection** - Type `/setup-project` and AI detects your project name from `.xcodeproj`
-2. ✅ **No Manual Configuration** - No need to replace "YourApp" or "PROJECT_NAME" placeholders
-3. ✅ **Complete Documentation** (`docs/`) - AI reads and follows all patterns
-4. ✅ **Production-Ready Examples** - Working Login flow in `docs/FEATURE_TEMPLATE.md`
-5. ✅ **Copy-Paste Ready** - Copy `docs/` and `.github/` to any project
+1. ✅ **Simple 3-Layer MVVM** - View → ViewModel → Service (no Clean Architecture complexity)
+2. ✅ **AI Commands with Auto-Detection** - Type `/setup-project` and AI detects your project name from `.xcodeproj`
+3. ✅ **No Manual Configuration** - No need to replace "YourApp" or "PROJECT_NAME" placeholders
+4. ✅ **Complete Documentation** (`docs/`) - AI reads and follows all patterns
+5. ✅ **Production-Ready Examples** - Working Login flow in `docs/ONBOARDING.md`
+6. ✅ **Copy-Paste Ready** - Copy `docs/` and `.github/` to any project
 
 ---
 
@@ -29,11 +30,11 @@ code .
 
 # 4. Use simple commands in Copilot Chat (Cmd + I):
 /setup-project          # ✨ AI auto-detects "MyAwesomeApp"
-/generate-login         # ✨ Generates complete login flow
-/generate-feature Profile  # ✨ Generates Profile feature
+/generate-login         # ✨ Generates complete login (3 layers: View, ViewModel, Service)
+/generate-feature Profile  # ✨ Generates Profile feature (only 3 layers)
 ```
 
-**That's it!** No manual configuration needed. AI detects project name and generates production-ready code.
+**That's it!** No manual configuration needed. AI detects project name and generates production-ready code with simple MVVM architecture.
 
 ---
 
@@ -52,9 +53,9 @@ open Swift_MVVM_Boilerplate.xcworkspace
 
 | Command | What It Does | Auto-Detect |
 |---------|--------------|-------------|
-| `/setup-project` | Generates complete project structure (Core, DI, Config, Theme) | ✅ Yes |
-| `/generate-login` | Creates login screen with all layers + tests | ✅ Yes |
-| `/generate-feature <name>` | Generates custom feature (e.g., Profile, Settings) | ✅ Yes |
+| `/setup-project` | Generates project structure (Core, DI, Screens/, Models/, Services/) | ✅ Yes |
+| `/generate-login` | Creates login with 3 layers (View, ViewModel, Service) + tests | ✅ Yes |
+| `/generate-feature <name>` | Generates feature with simple MVVM (no UseCase/Repository) | ✅ Yes |
 
 ---
 
@@ -71,6 +72,11 @@ Generated files automatically use:
 - struct MyAwesomeAppApp: App
 - @testable import MyAwesomeApp
 - Namespace: MyAwesomeApp
+
+Architecture: Simple MVVM (3 layers only)
+- Screens/Login/LoginView.swift
+- Screens/Login/LoginViewModel.swift
+- Services/AuthService.swift
 ```
 
 **No manual find-replace needed!** 🎉
@@ -91,8 +97,8 @@ code .
 
 # Day 3: Generate code with Copilot Chat
 /setup-project          # AI: "Detected YourApp" ✅
-/generate-login         # Creates login module
-/generate-feature Tasks # Creates tasks module
+/generate-login         # Creates login (View, ViewModel, Service)
+/generate-feature Tasks # Creates tasks feature (3 layers only)
 
 # Day 4: Build and ship! 🚀
 ```
@@ -100,13 +106,14 @@ code .
 ## 📚 Documentation
 
 Complete documentation in `docs/`:
-- **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** - Architecture overview
-- **[FEATURE_TEMPLATE.md](docs/FEATURE_TEMPLATE.md)** - Complete Login example (PRIMARY REFERENCE)
+- **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** - Simple 3-layer MVVM architecture
+- **[ONBOARDING.md](docs/ONBOARDING.md)** - Complete feature creation guide (PRIMARY REFERENCE)
 - **[NAMING_CONVENTIONS.md](docs/NAMING_CONVENTIONS.md)** - Naming rules
-- **[DEPENDENCY_INJECTION.md](docs/DEPENDENCY_INJECTION.md)** - DI patterns
-- **[NETWORKING.md](docs/NETWORKING.md)** - API client
-- **[TESTING.md](docs/TESTING.md)** - Testing strategies
-- **[ONBOARDING.md](docs/ONBOARDING.md)** - Developer guide
+- **[DEPENDENCY_INJECTION.md](docs/DEPENDENCY_INJECTION.md)** - DI patterns (ViewModel creation only)
+- **[NETWORKING.md](docs/NETWORKING.md)** - APIClient.shared singleton pattern
+- **[TESTING.md](docs/TESTING.md)** - Testing ViewModels and Services
+- **[CODE_STYLE.md](docs/CODE_STYLE.md)** - Swift style guidelines
+- **[BOILERPLATE_OVERVIEW.md](docs/BOILERPLATE_OVERVIEW.md)** - High-level summary
 
 ## 🤖 GitHub Copilot Integration
 

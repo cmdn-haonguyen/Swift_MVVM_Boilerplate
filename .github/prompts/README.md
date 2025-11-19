@@ -5,17 +5,18 @@ This folder contains prompt files that help GitHub Copilot generate code followi
 ## 📋 Available Prompts
 
 ### 1. setup-project.prompt.md
-**Purpose**: Initialize a new iOS project with core infrastructure
+**Purpose**: Initialize a new iOS project with core infrastructure (Simple MVVM)
 
 **When to use**: Starting a brand new project
 
 **What it generates**:
-- Core networking layer (APIClient, Endpoint, NetworkError)
-- DIContainer for dependency injection
+- Core networking layer (APIClient.shared singleton, Endpoint, NetworkError)
+- DIContainer (creates ViewModels only)
+- TokenStore.shared (singleton for secure storage)
 - Configuration management
 - Theme/DesignTokens
 - Extensions
-- Project structure (folders)
+- Project structure (Screens/, Models/, Services/ folders)
 - Configuration files (.swiftlint.yml, .swiftformat)
 - Scripts (bootstrap.sh)
 
@@ -29,17 +30,19 @@ AI will auto-detect your project name from `.xcodeproj` file.
 ---
 
 ### 2. generate-login.prompt.md
-**Purpose**: Generate a complete Login screen with authentication
+**Purpose**: Generate a complete Login screen with authentication (Simple MVVM - 3 layers)
 
 **When to use**: Need a Login/Authentication screen
 
 **What it generates**:
-- Complete Login feature (all layers: Domain/Data/Presentation)
-- Email & password validation
-- Loading states and error handling
-- Token storage (Keychain)
-- Unit tests for all components
-- DI registration
+- Models: User, AuthError
+- DTOs: LoginRequestDTO, LoginResponseDTO
+- Service: AuthService (handles validation + API + DTO mapping + token storage)
+- ViewModel: LoginViewModel (injects AuthService)
+- View: LoginView
+- Token storage (Keychain via TokenStore.shared)
+- Unit tests for ViewModel and Service
+- DI registration (ViewModel only)
 
 **Usage**:
 ```
@@ -51,16 +54,17 @@ AI will use the auto-detected project name.
 ---
 
 ### 3. generate-feature.prompt.md
-**Purpose**: Generate any custom feature following the architecture
+**Purpose**: Generate any custom feature following Simple MVVM architecture (3 layers only)
 
 **When to use**: Creating new features (Profile, Settings, Dashboard, etc.)
 
 **What it generates**:
-- Domain layer (Entity, UseCase, Errors)
-- Data layer (DTO, Mapper, Service, Repository)
-- Presentation layer (ViewModel, View)
-- DI registration
-- Unit tests with mocks
+- Model layer (domain models + DTOs in Models/)
+- Service layer (protocol + implementation in Services/)
+  - Service handles: validation + API calls + DTO mapping + business logic
+- Presentation layer (ViewModel + View in Screens/)
+- DI registration (ViewModel creation in DIContainer)
+- Unit tests with MockService
 
 **Usage - Simple**:
 ```
@@ -289,7 +293,7 @@ APIs:
 - Age: 18-100
 ```
 
-### 7. All Layers Generated Automatically
+### 7. All Layers Generated Automatically (Simple MVVM - Only 3)
 ```
 /generate-feature Profile
 
@@ -299,11 +303,16 @@ Requirements:
 ```
 
 Automatically generates:
-- ✅ Domain: Entity, UseCase, Errors
-- ✅ Data: DTO, Mapper, Repository, Service
-- ✅ Presentation: ViewModel, View
-- ✅ Tests: Unit tests with mocks
-- ✅ DI: Registration in DIContainer
+- ✅ Model: Domain model + DTO (Models/)
+- ✅ Service: Protocol + Implementation with all logic (Services/)
+- ✅ Presentation: ViewModel + View (Screens/)
+- ✅ Tests: ViewModel tests + Service tests with MockService
+- ✅ DI: ViewModel registration in DIContainer
+
+**Not Generated** (Simple MVVM doesn't need):
+- ❌ UseCase layer
+- ❌ Repository layer
+- ❌ Separate Mapper classes
 
 ### 8. Common Use Cases
 
@@ -371,15 +380,18 @@ Requirements:
 
 ### 9. Verify Generated Code
 After generation, check:
-- [ ] All layers created (Domain/Data/Presentation)
-- [ ] Protocols used for DI
+- [ ] Only 3 layers created (Model/Service/Presentation)
+- [ ] Service protocol used for testing
+- [ ] Service handles: validation + API + mapping + business logic
+- [ ] ViewModel injects Service (not UseCase)
+- [ ] Uses APIClient.shared and TokenStore.shared singletons
 - [ ] Error handling included
 - [ ] No force unwraps
-- [ ] Tests generated
+- [ ] Tests generated (ViewModel 90%+, Service 85%+)
 - [ ] Follows naming conventions
 - [ ] API endpoints match requirements
 - [ ] All fields displayed correctly
-- [ ] Validations implemented
+- [ ] Validations implemented in Service
 - [ ] Actions work as expected
 
 ---
@@ -444,7 +456,7 @@ After generation, check:
 /generate-feature Profile
 ```
 
-The command automatically follows patterns from `docs/FEATURE_TEMPLATE.md`.
+The command automatically follows Simple MVVM patterns from `docs/ONBOARDING.md`.
 
 ### Missing imports or errors
 **Solution**:
@@ -458,18 +470,28 @@ The command automatically follows patterns from `docs/FEATURE_TEMPLATE.md`.
    ```
 
 ### Code not testable
-**Solution**: Commands automatically generate testable code with protocols and mocks. No additional configuration needed.
+**Solution**: Commands automatically generate testable code with Service protocols and MockService. No additional configuration needed.
+
+### Generated UseCase or Repository layers
+**Problem**: Code includes UseCase/Repository that shouldn't exist in Simple MVVM
+
+**Solution**: Simple MVVM only has 3 layers:
+- ✅ Model (domain models + DTOs)
+- ✅ Service (protocol + implementation with all logic)
+- ✅ Presentation (ViewModel + View)
+
+If UseCase/Repository are generated, they should be removed. Service handles everything.
 
 ---
 
 ## 📚 Additional Resources
 
 - **Real-world examples**: `.github/FEATURE_EXAMPLES.md` - 10+ copy-paste ready examples
-- **Architecture patterns**: `docs/ARCHITECTURE.md`
-- **Complete example**: `docs/FEATURE_TEMPLATE.md`
+- **Architecture patterns**: `docs/ARCHITECTURE.md` - Simple 3-layer MVVM
+- **Complete guide**: `docs/ONBOARDING.md` - PRIMARY reference for feature creation
 - **Naming rules**: `docs/NAMING_CONVENTIONS.md`
-- **Testing guide**: `docs/TESTING.md`
-- **Onboarding**: `docs/ONBOARDING.md`
+- **Testing guide**: `docs/TESTING.md` - Testing ViewModels and Services
+- **Networking**: `docs/NETWORKING.md` - APIClient.shared singleton usage
 
 ---
 

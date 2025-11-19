@@ -27,7 +27,7 @@
 
 ### Core Infrastructure
 
-1. **Project Structure**
+1. **Project Structure** (Simple MVVM)
    ```
    {{PROJECT_NAME}}/
    ├── Core/
@@ -35,7 +35,11 @@
    │   ├── Network/
    │   ├── Security/
    │   └── Extensions/
-   ├── Modules/
+   ├── Screens/
+   ├── Models/
+   │   └── DTOs/
+   ├── Services/
+   │   └── Protocols/
    ├── Navigation/
    ├── Theme/
    ├── Configurations/
@@ -43,8 +47,9 @@
    ```
 
 2. **Core Components**
-   - APIClient (generic networking layer)
-   - DIContainer (dependency injection)
+   - APIClient.shared (singleton networking layer)
+   - DIContainer (creates ViewModels only)
+   - TokenStore.shared (singleton for secure storage)
    - Configuration management
    - Theme/Design tokens
    - Base extensions
@@ -67,11 +72,20 @@
 
 ### Step 2: Generate Core Infrastructure
 
-#### File: `Core/Network/APIClientProtocol.swift`
+#### File: `Core/Network/APIClient.swift`
 
 ```swift
-protocol APIClientProtocol {
-    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T
+// Singleton pattern - no protocol needed
+final class APIClient {
+    static let shared = APIClient()
+    private init() {}
+    
+    private let baseURL: URL
+    private let session: URLSession
+    
+    func request<T: Decodable>(_ endpoint: Endpoint) async throws -> T {
+        // Full implementation from docs/NETWORKING.md
+    }
 }
 
 struct Endpoint {
@@ -91,9 +105,7 @@ struct Endpoint {
 }
 ```
 
-#### File: `Core/Network/DefaultAPIClient.swift`
-
-Generate the full implementation from `docs/NETWORKING.md`.
+Generate the full implementation from `docs/NETWORKING.md` (APIClient as singleton).
 
 ---
 
@@ -126,16 +138,16 @@ final class DIContainer {
     static let shared = DIContainer()
     private init() {}
     
-    // MARK: - Core Services
-    lazy var apiClient: APIClientProtocol = {
-        DefaultAPIClient(
-            baseURL: URL(string: Configuration.apiBaseURL)!
-        )
-    }()
-    
-    // Feature-specific factories will be added via extensions
+    // MARK: - ViewModel Factories
+    // Feature-specific ViewModel factories will be added via extensions
+    // Example:
+    // func makeLoginViewModel() -> LoginViewModel {
+    //     LoginViewModel(service: AuthService())
+    // }
 }
 ```
+
+**Note**: Only ViewModels are registered in DIContainer. Services use singletons (APIClient.shared, TokenStore.shared).
 
 ---
 
@@ -364,13 +376,15 @@ struct RootCoordinatorView: View {
 
 ---
 
-### Step 5: Folder Structure
+### Step 5: Folder Structure (Simple MVVM)
 
 Create these empty directories:
 
 ```bash
 mkdir -p Core/{DI,Network,Security,Extensions}
-mkdir -p Modules
+mkdir -p Screens
+mkdir -p Models/DTOs
+mkdir -p Services/Protocols
 mkdir -p Navigation
 mkdir -p Theme
 mkdir -p Configurations
@@ -408,10 +422,10 @@ mkdir -p Tests
 
 ## Generated Files Checklist
 
-- [ ] Core/Network/APIClientProtocol.swift
-- [ ] Core/Network/DefaultAPIClient.swift
+- [ ] Core/Network/APIClient.swift (singleton)
 - [ ] Core/Network/NetworkError.swift
-- [ ] Core/DI/DIContainer.swift
+- [ ] Core/DI/DIContainer.swift (creates ViewModels only)
+- [ ] Core/Security/TokenStore.swift (singleton)
 - [ ] Configurations/Configuration.swift
 - [ ] Theme/DesignTokens.swift
 - [ ] Extensions/View+Extension.swift
@@ -419,16 +433,16 @@ mkdir -p Tests
 - [ ] .swiftlint.yml
 - [ ] .swiftformat
 - [ ] Scripts/bootstrap.sh
-- [ ] Folder structure created
+- [ ] Folder structure created (Screens/, Models/, Services/)
 
 ---
 
 ## References
 
 - Complete networking implementation: `docs/NETWORKING.md`
-- DI pattern: `docs/DEPENDENCY_INJECTION.md`
+- DI pattern (Simple MVVM): `docs/DEPENDENCY_INJECTION.md`
 - Architecture overview: `docs/ARCHITECTURE.md`
-- Folder structure: `docs/FOLDER_STRUCTURE.md`
+- Onboarding guide: `docs/ONBOARDING.md`
 
 ---
 

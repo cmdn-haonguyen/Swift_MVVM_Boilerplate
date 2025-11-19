@@ -1,6 +1,6 @@
 # iOS MVVM SwiftUI Boilerplate
 
-A production-ready iOS app template using **MVVM architecture** with **Clean Architecture principles**, built with **SwiftUI** and modern **async/await** patterns.
+A production-ready iOS app template using **MVVM architecture**, built with **SwiftUI** and modern **async/await** patterns.
 
 ---
 
@@ -9,12 +9,12 @@ A production-ready iOS app template using **MVVM architecture** with **Clean Arc
 This boilerplate provides a structured, scalable foundation for iOS apps, eliminating boilerplate setup and enforcing best practices from day one.
 
 ### Key Features
-- ✅ **MVVM + Clean Architecture** (Presentation → Domain → Data)
+- ✅ **Simple MVVM Architecture** (View → ViewModel → Service)
 - ✅ **Protocol-based Dependency Injection** for testability
 - ✅ **Async/Await** networking with generic API client
 - ✅ **SwiftUI** with modern state management
 - ✅ **Comprehensive testing** examples (Unit, Integration, UI)
-- ✅ **Feature-based modules** for easy scaling
+- ✅ **Feature-based screens** for easy scaling
 - ✅ **Complete Login screen example** ready to copy
 
 ---
@@ -22,21 +22,31 @@ This boilerplate provides a structured, scalable foundation for iOS apps, elimin
 ## 🏗️ Architecture
 
 ```
-┌─────────────────────────────────────────────────┐
-│               Presentation Layer                │
-│    (SwiftUI Views + ViewModels)                │
-└────────────────┬────────────────────────────────┘
-                 │ Protocols
-┌────────────────▼────────────────────────────────┐
-│                Domain Layer                     │
-│     (UseCases + Entities + Business Logic)     │
-└────────────────┬────────────────────────────────┘
-                 │ Protocols
-┌────────────────▼────────────────────────────────┐
-│                 Data Layer                      │
-│  (Repositories + Services + DTOs + Mappers)    │
-└─────────────────────────────────────────────────┘
+┌─────────────────────────────────────────┐
+│         View (SwiftUI)                  │
+│    User Interface & Interactions        │
+└──────────────┬──────────────────────────┘
+               │ @StateObject
+               │ User Actions
+┌──────────────▼──────────────────────────┐
+│      ViewModel (@ObservableObject)      │
+│   Presentation Logic & State            │
+│        @Published properties            │
+└──────────────┬──────────────────────────┘
+               │ Protocol calls
+┌──────────────▼──────────────────────────┐
+│           Service Layer                 │
+│  AuthService, UserService, etc.         │
+│  Business Logic + API calls             │
+└──────────────┬──────────────────────────┘
+               │ Network requests
+┌──────────────▼──────────────────────────┐
+│          APIClient                      │
+│    Generic networking layer             │
+└─────────────────────────────────────────┘
 ```
+
+**Simple MVVM**: Only 3 main layers - View, ViewModel, and Service. Perfect for small to medium projects.
 
 **Read more**: [ARCHITECTURE.md](./ARCHITECTURE.md)
 
@@ -46,19 +56,31 @@ This boilerplate provides a structured, scalable foundation for iOS apps, elimin
 
 ```
 Swift_MVVM_Boilerplate/
-├── Modules/              # Feature modules
-│   └── Login/            # Example: Login feature
-│       ├── Presentation/ # Views & ViewModels
-│       ├── Domain/       # UseCases & Entities
-│       └── Data/         # Repositories & Services
+├── App/                  # App entry point
+├── Screens/              # Feature screens
+│   ├── Login/            # Example: Login feature
+│   │   ├── LoginView.swift
+│   │   ├── LoginViewModel.swift
+│   │   └── Components/   # Feature-specific components
+│   ├── Home/
+│   └── Profile/
+├── Models/               # Domain models & DTOs
+│   ├── User.swift
+│   └── DTOs/
+├── Services/             # Business logic & API calls
+│   ├── AuthService.swift
+│   └── Protocols/
 ├── Core/
 │   ├── DI/               # Dependency injection
 │   ├── Network/          # API client
+│   ├── Storage/          # UserDefaults, Keychain
 │   └── Extensions/       # Utilities
 ├── Navigation/           # Routing
 ├── Theme/                # Design system
 └── docs/                 # Documentation
 ```
+
+**Simpler structure**: Features organized by screens, not by layers.
 
 **Read more**: [FOLDER_STRUCTURE.md](./FOLDER_STRUCTURE.md)
 
@@ -144,12 +166,12 @@ swiftformat .      # Format all files
 
 This boilerplate includes a **complete Login screen** implementation:
 
-- ✅ Full MVVM layers (View → ViewModel → UseCase → Repository → Service)
+- ✅ Simple MVVM layers (View → ViewModel → Service)
 - ✅ Form validation (email format, password length)
 - ✅ Error handling with user-friendly messages
 - ✅ Loading states
 - ✅ Secure token storage (Keychain)
-- ✅ Unit tests for all layers
+- ✅ Unit tests for ViewModel and Service
 
 **See**: [FEATURE_TEMPLATE.md](./FEATURE_TEMPLATE.md) for complete code.
 
@@ -162,7 +184,7 @@ This boilerplate includes a **complete Login screen** implementation:
 - **Minimum iOS**: 15.0
 - **Concurrency**: async/await
 - **Networking**: URLSession (generic APIClient)
-- **Architecture**: MVVM + Clean Architecture
+- **Architecture**: Simple MVVM (View → ViewModel → Service)
 - **Dependency Injection**: Protocol-based factory pattern
 - **Testing**: XCTest
 
@@ -197,11 +219,13 @@ This boilerplate includes a **complete Login screen** implementation:
 
 Unlike other templates, this boilerplate provides:
 
-1. **Complete working example** (Login screen) with all layers implemented
-2. **Copy-paste ready templates** - just search & replace "Login" with your feature name
-3. **Production-ready patterns** - not just "hello world" examples
-4. **Comprehensive testing** - shows how to test every layer
-5. **Clear documentation** - AI agents can read and replicate the structure
+1. **Simple but scalable** - MVVM without over-engineering
+2. **Complete working example** (Login screen) with all components
+3. **Copy-paste ready templates** - just search & replace "Login" with your feature name
+4. **Production-ready patterns** - not just "hello world" examples
+5. **Comprehensive testing** - shows how to test ViewModels and Services
+6. **Clear documentation** - AI agents can read and replicate the structure
+7. **Fast to understand** - New developers can be productive in hours, not days
 
 ---
 

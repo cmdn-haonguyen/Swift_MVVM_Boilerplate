@@ -55,24 +55,33 @@ class Login_View_Model { }  // No underscores
 ## 3. Code Organization
 
 ### File Structure
+
+#### View Files
 ```swift
 // 1. Imports
-import Foundation
 import SwiftUI
 
 // 2. Type Definition
 struct LoginView: View {
     // 3. Properties
-    @StateObject private var viewModel: LoginViewModel
+    @StateObject private var viewModel = DIContainer.shared.makeLoginViewModel()
     @State private var showPassword = false
     
-    // 4. Initialization
-    init(viewModel: LoginViewModel) {
-        _viewModel = StateObject(wrappedValue: viewModel)
+    // 4. Body
+    var body: some View {
+        VStack {
+            headerView
+            formView
+            loginButton
+        }
     }
     
-    // 5. Body
-    var body: some View {
+    // 5. Computed Properties (View Builders)
+    private var headerView: some View {
+        // ...
+    }
+    
+    private var formView: some View {
         // ...
     }
     
@@ -82,16 +91,89 @@ struct LoginView: View {
     }
 }
 
-// 7. Extensions
-extension LoginView {
-    private var headerView: some View {
+// 7. Previews
+#Preview {
+    LoginView()
+}
+```
+
+#### ViewModel Files
+```swift
+// 1. Imports
+import Foundation
+import SwiftUI
+
+// 2. Type Definition
+@MainActor
+final class LoginViewModel: ObservableObject {
+    // 3. Published Properties
+    @Published var email = ""
+    @Published var password = ""
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
+    
+    // 4. Dependencies
+    private let authService: AuthServiceProtocol
+    
+    // 5. Computed Properties
+    var isLoginEnabled: Bool {
+        !email.isEmpty && !password.isEmpty && !isLoading
+    }
+    
+    // 6. Initialization
+    init(authService: AuthServiceProtocol) {
+        self.authService = authService
+    }
+    
+    // 7. Public Methods
+    func login() async {
+        // ...
+    }
+    
+    // 8. Private Helpers
+    private func validateInputs() -> Bool {
         // ...
     }
 }
+```
 
-// 8. Previews
-#Preview {
-    LoginView(viewModel: LoginViewModel(loginUseCase: MockLoginUseCase()))
+#### Service Files
+```swift
+// 1. Imports
+import Foundation
+
+// 2. Protocol Definition
+protocol AuthServiceProtocol {
+    func login(email: String, password: String) async throws -> User
+    func logout() async throws
+}
+
+// 3. Implementation
+final class AuthService: AuthServiceProtocol {
+    // 4. Dependencies
+    private let apiClient: APIClient
+    private let tokenStore: TokenStore
+    
+    // 5. Initialization
+    init(apiClient: APIClient = .shared, 
+         tokenStore: TokenStore = .shared) {
+        self.apiClient = apiClient
+        self.tokenStore = tokenStore
+    }
+    
+    // 6. Protocol Methods
+    func login(email: String, password: String) async throws -> User {
+        // Implementation
+    }
+    
+    func logout() async throws {
+        // Implementation
+    }
+    
+    // 7. Private Helpers
+    private func validateCredentials(email: String, password: String) throws {
+        // ...
+    }
 }
 ```
 
@@ -257,18 +339,28 @@ let email = "test@example.com"  // Set email to test@example.com
 ```
 
 ### MARK Comments
+
+#### ViewModel
 ```swift
-class LoginViewModel: ObservableObject {
-    // MARK: - Properties
-    @Published var email: String = ""
-    @Published var password: String = ""
+@MainActor
+final class LoginViewModel: ObservableObject {
+    // MARK: - Published Properties
+    @Published var email = ""
+    @Published var password = ""
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
     
     // MARK: - Dependencies
-    private let loginUseCase: LoginUseCaseProtocol
+    private let authService: AuthServiceProtocol
+    
+    // MARK: - Computed Properties
+    var isLoginEnabled: Bool {
+        !email.isEmpty && !password.isEmpty && !isLoading
+    }
     
     // MARK: - Initialization
-    init(loginUseCase: LoginUseCaseProtocol) {
-        self.loginUseCase = loginUseCase
+    init(authService: AuthServiceProtocol) {
+        self.authService = authService
     }
     
     // MARK: - Public Methods
@@ -276,8 +368,42 @@ class LoginViewModel: ObservableObject {
         // ...
     }
     
+    func clearError() {
+        errorMessage = nil
+    }
+    
     // MARK: - Private Helpers
     private func validateInputs() -> Bool {
+        // ...
+    }
+}
+```
+
+#### Service
+```swift
+final class AuthService: AuthServiceProtocol {
+    // MARK: - Dependencies
+    private let apiClient: APIClient
+    private let tokenStore: TokenStore
+    
+    // MARK: - Initialization
+    init(apiClient: APIClient = .shared, 
+         tokenStore: TokenStore = .shared) {
+        self.apiClient = apiClient
+        self.tokenStore = tokenStore
+    }
+    
+    // MARK: - Public Methods
+    func login(email: String, password: String) async throws -> User {
+        // ...
+    }
+    
+    func logout() async throws {
+        // ...
+    }
+    
+    // MARK: - Private Helpers
+    private func validateCredentials(email: String, password: String) throws {
         // ...
     }
 }
@@ -391,40 +517,283 @@ swiftformat .
 
 ## 9. Testing Style
 
+### ViewModel Tests
 ```swift
-// ✅ Good - Descriptive test names
-func testLogin_WithValidCredentials_ReturnsUser() async throws {
-    // Given
-    let email = "test@example.com"
-    let password = "password123"
+// ✅ Good - Descriptive test names with Given-When-Then
+@MainActor
+final class LoginViewModelTests: XCTestCase {
+    func testLogin_WithValidCredentials_Success() async {
+        // Given
+        let mockService = MockAuthService()
+        let viewModel = LoginViewModel(authService: mockService)
+        viewModel.email = "test@example.com"
+        viewModel.password = "password123"
+        
+        // When
+        await viewModel.login()
+        
+        // Then
+        XCTAssertTrue(viewModel.isLoginSuccess)
+        XCTAssertNil(viewModel.errorMessage)
+        XCTAssertFalse(viewModel.isLoading)
+    }
     
-    // When
-    let user = try await sut.login(email: email, password: password)
+    func testLogin_WithInvalidEmail_ShowsError() async {
+        // Given
+        let mockService = MockAuthService(shouldFail: true, error: AuthError.invalidEmail)
+        let viewModel = LoginViewModel(authService: mockService)
+        viewModel.email = "invalid"
+        viewModel.password = "password123"
+        
+        // When
+        await viewModel.login()
+        
+        // Then
+        XCTAssertFalse(viewModel.isLoginSuccess)
+        XCTAssertNotNil(viewModel.errorMessage)
+        XCTAssertEqual(viewModel.errorMessage, AuthError.invalidEmail.localizedDescription)
+    }
     
-    // Then
-    XCTAssertEqual(user.email, email)
+    func testIsLoginEnabled_WithEmptyFields_ReturnsFalse() {
+        // Given
+        let mockService = MockAuthService()
+        let viewModel = LoginViewModel(authService: mockService)
+        
+        // When/Then - empty fields
+        XCTAssertFalse(viewModel.isLoginEnabled)
+        
+        // When - filled fields
+        viewModel.email = "test@example.com"
+        viewModel.password = "password123"
+        
+        // Then
+        XCTAssertTrue(viewModel.isLoginEnabled)
+    }
 }
+```
+
+### Service Tests
+```swift
+final class AuthServiceTests: XCTestCase {
+    func testLogin_WithValidCredentials_ReturnsUser() async throws {
+        // Given
+        let mockAPIClient = MockAPIClient()
+        let mockTokenStore = MockTokenStore()
+        let service = AuthService(apiClient: mockAPIClient, tokenStore: mockTokenStore)
+        
+        mockAPIClient.mockResponse = LoginResponseDTO(
+            token: "token123",
+            user: UserDTO(id: "1", email: "test@example.com", name: "Test", avatarURL: nil)
+        )
+        
+        // When
+        let user = try await service.login(email: "test@example.com", password: "password123")
+        
+        // Then
+        XCTAssertEqual(user.email, "test@example.com")
+        XCTAssertEqual(mockTokenStore.savedToken, "token123")
+    }
+    
+    func testLogin_WithInvalidEmail_ThrowsError() async {
+        // Given
+        let mockAPIClient = MockAPIClient()
+        let service = AuthService(apiClient: mockAPIClient, tokenStore: MockTokenStore())
+        
+        // When/Then
+        do {
+            _ = try await service.login(email: "invalid", password: "password123")
+            XCTFail("Should throw AuthError.invalidEmail")
+        } catch AuthError.invalidEmail {
+            // Success - correct error thrown
+        } catch {
+            XCTFail("Wrong error type: \(error)")
+        }
+    }
+}
+```
+
+### Mock Naming
+```swift
+// ✅ Good - Clear mock names
+final class MockAuthService: AuthServiceProtocol { }
+final class MockAPIClient: APIClient { }
+final class MockTokenStore: TokenStore { }
 
 // ❌ Bad
+final class AuthServiceMock: AuthServiceProtocol { }  // Suffix not prefix
+final class FakeAuthService: AuthServiceProtocol { }  // Use "Mock" consistently
+```
+
+### Test Organization
+```swift
+// ✅ Good - Group related tests
+final class LoginViewModelTests: XCTestCase {
+    // MARK: - Login Tests
+    func testLogin_WithValidCredentials_Success() async { }
+    func testLogin_WithInvalidEmail_ShowsError() async { }
+    func testLogin_WithNetworkError_ShowsError() async { }
+    
+    // MARK: - Validation Tests
+    func testIsLoginEnabled_WithEmptyFields_ReturnsFalse() { }
+    func testIsLoginEnabled_WithFilledFields_ReturnsTrue() { }
+    func testIsLoginEnabled_WhileLoading_ReturnsFalse() { }
+}
+
+// ❌ Bad - Random test order
 func test1() async throws {
-    XCTAssertTrue(true)  // What are we testing?
+    XCTAssertTrue(true)
 }
 ```
 
 ---
 
-## 10. Code Review Checklist
+## 10. MVVM-Specific Best Practices
+
+### ViewModels
+```swift
+// ✅ Good
+@MainActor  // Always mark ViewModels with @MainActor
+final class LoginViewModel: ObservableObject {
+    // Published properties are private(set) if modified internally only
+    @Published private(set) var isLoading = false
+    @Published private(set) var errorMessage: String?
+    
+    // User input properties are mutable
+    @Published var email = ""
+    @Published var password = ""
+    
+    // Use computed properties for derived state
+    var isLoginEnabled: Bool {
+        !email.isEmpty && !password.isEmpty && !isLoading
+    }
+    
+    // Dependencies are protocol-based
+    private let authService: AuthServiceProtocol
+    
+    init(authService: AuthServiceProtocol) {
+        self.authService = authService
+    }
+}
+
+// ❌ Bad
+class LoginViewModel: ObservableObject {  // Missing @MainActor
+    @Published var isLoading = false  // Should be private(set)
+    var email = ""  // Missing @Published
+    
+    private let authService = AuthService()  // Hardcoded, not protocol
+}
+```
+
+### Services
+```swift
+// ✅ Good - Protocol first
+protocol AuthServiceProtocol {
+    func login(email: String, password: String) async throws -> User
+}
+
+final class AuthService: AuthServiceProtocol {
+    private let apiClient: APIClient
+    
+    init(apiClient: APIClient = .shared) {
+        self.apiClient = apiClient
+    }
+    
+    func login(email: String, password: String) async throws -> User {
+        // Validate before API call
+        guard !email.isEmpty, email.contains("@") else {
+            throw AuthError.invalidEmail
+        }
+        
+        // Make API call
+        let dto: LoginResponseDTO = try await apiClient.request(endpoint)
+        
+        // Map DTO to domain model
+        return User(id: dto.user.id, email: dto.user.email, name: dto.user.name)
+    }
+}
+
+// ❌ Bad - No protocol, no validation
+final class AuthService {
+    func login(email: String, password: String) async throws -> LoginResponseDTO {
+        // Direct DTO exposure, no validation
+        return try await APIClient.shared.request(endpoint)
+    }
+}
+```
+
+### Views
+```swift
+// ✅ Good - Clean separation
+struct LoginView: View {
+    @StateObject private var viewModel = DIContainer.shared.makeLoginViewModel()
+    @State private var showPassword = false  // Local UI state only
+    
+    var body: some View {
+        VStack {
+            headerView
+            formView
+            loginButton
+        }
+    }
+    
+    private var formView: some View {
+        VStack {
+            TextField("Email", text: $viewModel.email)
+            SecureField("Password", text: $viewModel.password)
+        }
+    }
+}
+
+// ❌ Bad - Business logic in View
+struct LoginView: View {
+    @State private var email = ""
+    
+    var body: some View {
+        Button("Login") {
+            // ❌ API call directly in View
+            Task {
+                let response = try await APIClient.shared.request(endpoint)
+            }
+        }
+    }
+}
+```
+
+---
+
+## 11. Code Review Checklist
 
 Before submitting PR:
+
+### General
 - [ ] No force unwraps (`!`) in production code
-- [ ] All functions have clear purpose
+- [ ] All functions have clear, single purpose
 - [ ] Proper error handling (no silent failures)
 - [ ] SwiftLint passes with no warnings
-- [ ] Unit tests added for new logic
 - [ ] No commented-out code
 - [ ] Meaningful variable names
 - [ ] Max file length < 400 lines
-- [ ] Public APIs documented
+
+### MVVM Architecture
+- [ ] ViewModels marked with `@MainActor`
+- [ ] `@Published` properties are `private(set)` when appropriate
+- [ ] Services use protocols for DI
+- [ ] No business logic in Views
+- [ ] DTOs mapped to domain models in Services
+- [ ] ViewModels don't access APIClient directly
+
+### Testing
+- [ ] Unit tests added for new ViewModels
+- [ ] Unit tests added for new Services
+- [ ] Mock services created for protocols
+- [ ] Tests follow Given-When-Then structure
+- [ ] Test names are descriptive
+
+### Documentation
+- [ ] Public APIs documented with `///` comments
+- [ ] Complex logic has explanatory comments
+- [ ] MARK comments for organization
+- [ ] README updated if needed
 
 ---
 

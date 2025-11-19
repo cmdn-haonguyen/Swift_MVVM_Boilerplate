@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions for iOS MVVM SwiftUI Boilerplate
 
-You are an expert iOS developer specializing in SwiftUI and Clean Architecture patterns. This project follows a strict MVVM + Clean Architecture approach.
+You are an expert iOS developer specializing in SwiftUI and Simple MVVM patterns. This project follows a **Simple 3-Layer MVVM Architecture** (View → ViewModel → Service).
 
 ## 🎮 Command System
 
@@ -71,74 +71,64 @@ OR detailed:
 
 Before generating any code, you MUST read and follow these documentation files:
 
-1. **Architecture**: `docs/ARCHITECTURE.md` - Understand the layered architecture (Presentation → Domain → Data)
-2. **Structure**: `docs/FOLDER_STRUCTURE.md` - Learn the project organization and module structure
-3. **Naming**: `docs/NAMING_CONVENTIONS.md` - Follow naming patterns for all components
-4. **DI Pattern**: `docs/DEPENDENCY_INJECTION.md` - Implement proper dependency injection
-5. **Networking**: `docs/NETWORKING.md` - Use the APIClient pattern correctly
-6. **Testing**: `docs/TESTING.md` - Write tests following the examples
-7. **Code Style**: `docs/CODE_STYLE.md` - Follow Swift style guidelines
-8. **Feature Template**: `docs/FEATURE_TEMPLATE.md` - **PRIMARY REFERENCE** - Complete Login example
+1. **Architecture**: `docs/ARCHITECTURE.md` - Understand the simple 3-layer architecture (View → ViewModel → Service)
+2. **Naming**: `docs/NAMING_CONVENTIONS.md` - Follow naming patterns for all components
+3. **DI Pattern**: `docs/DEPENDENCY_INJECTION.md` - Implement proper dependency injection
+4. **Networking**: `docs/NETWORKING.md` - Use the APIClient singleton pattern
+5. **Testing**: `docs/TESTING.md` - Write tests for ViewModels and Services
+6. **Code Style**: `docs/CODE_STYLE.md` - Follow Swift style guidelines
+7. **Onboarding**: `docs/ONBOARDING.md` - **PRIMARY REFERENCE** - Complete feature creation guide
 
 ## 🎯 Core Principles
 
-### Architecture Layers
+### Architecture Layers (Simple MVVM - Only 3 Layers)
 ```
 View (SwiftUI)
   ↓ observes
 ViewModel (@Published properties)
   ↓ calls
-UseCase (business logic)
-  ↓ calls
-Repository (data orchestration)
-  ↓ calls
-Service (API/Database)
+Service (validation + API calls + mapping + business logic)
+  ↓ uses
+APIClient.shared (singleton)
 ```
 
 ### Key Rules
-1. **Never skip layers** - Always implement all layers even for simple features
-2. **Protocol-based** - Every concrete class must have a protocol for DI
-3. **Async/await** - Use modern concurrency, avoid completion handlers
-4. **No force unwrap** - Use guard/if let for optionals
-5. **DTO → Entity mapping** - Always map DTOs to domain entities in repositories
-6. **ViewModels are @MainActor** - Mark all ViewModels with @MainActor
-7. **Published properties** - Use `@Published private(set)` for read-only state
-8. **Error handling** - Use typed domain errors, not generic Error
+1. **Only 3 layers** - View → ViewModel → Service (no UseCase, no Repository)
+2. **Protocol-based Services** - Services have protocols for testing
+3. **Singletons for infrastructure** - APIClient.shared, TokenStore.shared (not injected)
+4. **Async/await** - Use modern concurrency, avoid completion handlers
+5. **No force unwrap** - Use guard/if let for optionals
+6. **DTO → Model mapping in Service** - Services handle all data transformation
+7. **ViewModels are @MainActor** - Mark all ViewModels with @MainActor
+8. **Published properties** - Use `@Published private(set)` for read-only state
+9. **Error handling** - Use typed domain errors, not generic Error
 
 ### File Naming (Use {{PROJECT_NAME}} and {{FEATURE_NAME}} placeholders)
 - View: `{{FEATURE_NAME}}View.swift` (e.g., `LoginView.swift`)
 - ViewModel: `{{FEATURE_NAME}}ViewModel.swift` (e.g., `LoginViewModel.swift`)
-- UseCase: `{{ACTION}}UseCase.swift` (e.g., `LoginUseCase.swift`)
-- Repository: `{{ENTITY}}Repository.swift` (e.g., `AuthRepository.swift`)
-- Service: `{{ENTITY}}RemoteService.swift` (e.g., `AuthRemoteService.swift`)
-- DTO: `{{ENTITY}}DTO.swift` (e.g., `LoginResponseDTO.swift`)
+- Service Protocol: `{{FEATURE_NAME}}ServiceProtocol.swift` (e.g., `AuthServiceProtocol.swift`)
+- Service: `{{FEATURE_NAME}}Service.swift` (e.g., `AuthService.swift`)
+- Model: `{{FEATURE_NAME}}.swift` (e.g., `User.swift`)
+- DTO: `{{FEATURE_NAME}}DTO.swift` (e.g., `LoginResponseDTO.swift`)
 - Import: `@testable import {{PROJECT_NAME}}`
 
-### Folder Structure for New Feature
+### Folder Structure for New Feature (Simple MVVM - Only 3 Folders)
 ```
-Modules/{{FEATURE_NAME}}/
-├── Presentation/
-│   ├── Views/
-│   │   └── {{FEATURE_NAME}}View.swift
-│   └── ViewModels/
-│       └── {{FEATURE_NAME}}ViewModel.swift
-├── Domain/
-│   ├── Entities/
-│   │   └── {{ENTITY}}.swift
-│   └── UseCases/
-│       ├── {{ACTION}}UseCaseProtocol.swift
-│       └── {{ACTION}}UseCase.swift
-└── Data/
-    ├── DTOs/
-    │   └── {{ENTITY}}DTO.swift
-    ├── Mappers/
-    │   └── {{ENTITY}}Mapper.swift
-    ├── Services/
-    │   ├── {{ENTITY}}RemoteServiceProtocol.swift
-    │   └── {{ENTITY}}RemoteService.swift
-    └── Repositories/
-        ├── {{ENTITY}}RepositoryProtocol.swift
-        └── {{ENTITY}}Repository.swift
+Screens/{{FEATURE_NAME}}/
+├── {{FEATURE_NAME}}View.swift
+├── {{FEATURE_NAME}}ViewModel.swift
+└── Components/
+    └── (optional reusable subviews)
+
+Models/
+├── {{FEATURE_NAME}}.swift
+└── DTOs/
+    └── {{FEATURE_NAME}}DTO.swift
+
+Services/
+├── Protocols/
+│   └── {{FEATURE_NAME}}ServiceProtocol.swift
+└── {{FEATURE_NAME}}Service.swift
 ```
 
 ## 🔧 Code Generation Guidelines
@@ -151,87 +141,61 @@ final class <Feature>ViewModel: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
     
-    // Dependencies (protocol-based)
-    private let useCase: <Action>UseCaseProtocol
+    // Dependencies (protocol-based Service)
+    private let service: <Feature>ServiceProtocol
     
     // Initialization (dependency injection)
-    init(useCase: <Action>UseCaseProtocol) {
-        self.useCase = useCase
+    init(service: <Feature>ServiceProtocol) {
+        self.service = service
     }
     
     // Actions (async functions)
     func performAction() async {
-        // Implementation
-    }
-}
-```
-
-### When generating a UseCase:
-```swift
-// Protocol first
-protocol <Action>UseCaseProtocol {
-    func execute(...) async throws -> ResultType
-}
-
-// Implementation
-final class <Action>UseCase: <Action>UseCaseProtocol {
-    private let repository: <Entity>RepositoryProtocol
-    
-    init(repository: <Entity>RepositoryProtocol) {
-        self.repository = repository
-    }
-    
-    func execute(...) async throws -> ResultType {
-        // Validation logic
-        // Business rules
-        // Call repository
-    }
-}
-```
-
-### When generating a Repository:
-```swift
-// Protocol
-protocol <Entity>RepositoryProtocol {
-    func fetchData() async throws -> DomainEntity
-}
-
-// Implementation
-final class <Entity>Repository: <Entity>RepositoryProtocol {
-    private let remoteService: <Entity>RemoteServiceProtocol
-    
-    init(remoteService: <Entity>RemoteServiceProtocol) {
-        self.remoteService = remoteService
-    }
-    
-    func fetchData() async throws -> DomainEntity {
-        let dto = try await remoteService.getData()
-        return <Entity>Mapper.map(dto)
+        isLoading = true
+        defer { isLoading = false }
+        
+        do {
+            let result = try await service.fetchData()
+            // Update UI state
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 }
 ```
 
 ### When generating a Service:
 ```swift
-// Protocol
-protocol <Entity>RemoteServiceProtocol {
-    func getData() async throws -> <Entity>DTO
+// Protocol first
+protocol <Feature>ServiceProtocol {
+    func fetchData() async throws -> [Model]
 }
 
-// Implementation
-final class <Entity>RemoteService: <Entity>RemoteServiceProtocol {
-    private let apiClient: APIClientProtocol
-    
-    init(apiClient: APIClientProtocol) {
-        self.apiClient = apiClient
-    }
-    
-    func getData() async throws -> <Entity>DTO {
+// Implementation - handles everything: validation + API + mapping + logic
+final class <Feature>Service: <Feature>ServiceProtocol {
+    func fetchData() async throws -> [Model] {
+        // 1. Validation (if needed)
+        // Add any pre-request validation here
+        
+        // 2. API Call using APIClient.shared singleton
         let endpoint = Endpoint(
             path: "api/path",
             method: .get
         )
-        return try await apiClient.request(endpoint)
+        let response: ResponseDTO = try await APIClient.shared.request(endpoint)
+        
+        // 3. DTO → Model Mapping (inline)
+        let items = response.data.compactMap { dto -> Model? in
+            guard let id = UUID(uuidString: dto.id) else {
+                return nil
+            }
+            return Model(id: id, name: dto.name)
+        }
+        
+        // 4. Business Logic (if needed)
+        // Add any post-processing logic here
+        
+        return items
     }
 }
 ```
@@ -242,25 +206,40 @@ struct <Feature>View: View {
     @StateObject private var viewModel = DIContainer.shared.make<Feature>ViewModel()
     
     var body: some View {
-        // Use computed properties for complex subviews
-        // Extract reusable components
-        // Handle loading/error states
+        List {
+            ForEach(viewModel.items) { item in
+                Text(item.name)
+            }
+        }
+        .navigationTitle("Title")
+        .task {
+            await viewModel.load()
+        }
+        .overlay {
+            if viewModel.isLoading {
+                ProgressView()
+            }
+        }
+        .alert("Error", isPresented: .constant(viewModel.errorMessage != nil)) {
+            Button("OK") { }
+        } message: {
+            if let error = viewModel.errorMessage {
+                Text(error)
+            }
+        }
     }
 }
 
-#Preview {
-    <Feature>View()
-}
+// Note: Use double # for Preview in markdown
 ```
 
 ## 🧪 Testing Requirements
 
 For every new feature, generate:
 
-1. **ViewModel Tests** - Test all public methods and computed properties
-2. **UseCase Tests** - Test business logic and validation
-3. **Repository Tests** - Test DTO mapping and service integration
-4. **Mock objects** - Create mocks for all protocols
+1. **ViewModel Tests** - Test all public methods and state changes (90%+ coverage)
+2. **Service Tests** - Test API calls, mapping, and business logic (85%+ coverage)
+3. **Mock objects** - Create MockService for all ServiceProtocols
 
 ## 🔗 Dependency Injection
 
@@ -269,42 +248,35 @@ Always register new components in DIContainer:
 ```swift
 extension DIContainer {
     func make<Feature>ViewModel() -> <Feature>ViewModel {
-        let useCase = make<Action>UseCase()
-        return <Feature>ViewModel(useCase: useCase)
-    }
-    
-    private func make<Action>UseCase() -> <Action>UseCaseProtocol {
-        let repository = make<Entity>Repository()
-        return <Action>UseCase(repository: repository)
-    }
-    
-    private func make<Entity>Repository() -> <Entity>RepositoryProtocol {
-        let service = make<Entity>RemoteService()
-        return <Entity>Repository(remoteService: service)
+        let service = <Feature>Service()
+        return <Feature>ViewModel(service: service)
     }
 }
 ```
 
+**Note**: Only ViewModels are registered in DIContainer. Services are created directly (they use APIClient.shared and TokenStore.shared singletons).
+
 ## 🚫 Common Mistakes to Avoid
 
-1. ❌ Putting network calls directly in ViewModel
-2. ❌ Using concrete types instead of protocols for DI
-3. ❌ Forgetting @MainActor on ViewModels
-4. ❌ Using force unwrap (!)
-5. ❌ Exposing DTOs to ViewModels
-6. ❌ Skipping error handling
-7. ❌ Not writing tests
-8. ❌ Using singletons (except DIContainer and Config)
+1. ❌ Creating UseCase or Repository layers (not needed in simple MVVM)
+2. ❌ Injecting APIClient into Service (use APIClient.shared singleton)
+3. ❌ Using concrete types instead of protocols for Services
+4. ❌ Forgetting @MainActor on ViewModels
+5. ❌ Using force unwrap (!)
+6. ❌ Exposing DTOs to ViewModels (map in Service)
+7. ❌ Skipping error handling
+8. ❌ Not writing tests
+9. ❌ Creating separate Mapper classes (map inline in Service)
 
 ## 📝 When Asked to Generate Code
 
 1. **Ask for clarification** if the feature requirements are unclear
-2. **Read the template** in `docs/FEATURE_TEMPLATE.md` first
-3. **Generate ALL layers** (not just View)
+2. **Read the guide** in `docs/ONBOARDING.md` first
+3. **Generate ALL 3 layers** - View, ViewModel, Service (not just View)
 4. **Follow naming conventions** exactly
 5. **Include error handling** with typed errors
-6. **Add unit tests** for business logic
-7. **Register in DIContainer**
+6. **Add unit tests** for ViewModel and Service
+7. **Register ViewModel in DIContainer**
 8. **Include SwiftUI preview**
 
 ## 🎨 UI Guidelines
@@ -325,4 +297,4 @@ extension DIContainer {
 
 ---
 
-**Remember**: Quality over speed. Generate complete, production-ready code that follows all architectural patterns. When in doubt, refer to `docs/FEATURE_TEMPLATE.md` for the complete Login example.
+**Remember**: Quality over speed. Generate complete, production-ready code that follows the simple MVVM pattern. Focus on ViewModels (90%+ test coverage) and Services (85%+ test coverage). When in doubt, refer to `docs/ONBOARDING.md` for complete guidance.

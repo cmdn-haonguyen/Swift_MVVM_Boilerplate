@@ -227,12 +227,12 @@ echo "✅ Tests complete!"
 
 ## 5. generate_feature.sh
 
-**Purpose**: Generate boilerplate code for a new feature.
+**Purpose**: Generate boilerplate code for a new feature (Simple MVVM structure).
 
 **Usage**:
 ```bash
-./Scripts/generate_feature.sh Profile
-# Creates Modules/Profile/ with all layers
+./Scripts/generate_feature.sh UserProfile
+# Creates Screens/UserProfile/ with View, ViewModel, and registers Service
 ```
 
 **Sample Implementation**:
@@ -242,73 +242,154 @@ set -e
 
 if [ $# -eq 0 ]; then
     echo "Usage: ./Scripts/generate_feature.sh <FeatureName>"
-    echo "Example: ./Scripts/generate_feature.sh Profile"
+    echo "Example: ./Scripts/generate_feature.sh UserProfile"
     exit 1
 fi
 
 FEATURE_NAME="$1"
-BASE_PATH="Swift_MVVM_Boilerplate/Modules/$FEATURE_NAME"
+PROJECT_NAME="Swift_MVVM_Boilerplate"
+SCREENS_PATH="$PROJECT_NAME/Screens/$FEATURE_NAME"
+SERVICES_PATH="$PROJECT_NAME/Services"
+MODELS_PATH="$PROJECT_NAME/Models"
 
 echo "🏗️  Generating feature: $FEATURE_NAME..."
 
-# Create folder structure
-mkdir -p "$BASE_PATH"/{Presentation/{Views,ViewModels},Domain/{UseCases,Entities},Data/{Repositories,Services,DTOs,Mappers}}
+# Create folder structure (Simple MVVM - only 3 folders)
+mkdir -p "$SCREENS_PATH/Components"
+mkdir -p "$SERVICES_PATH/Protocols"
+mkdir -p "$MODELS_PATH/DTOs"
 
-# Generate Entity
-cat > "$BASE_PATH/Domain/Entities/${FEATURE_NAME}Entity.swift" << EOF
-// $FEATURE_NAME/Domain/Entities/${FEATURE_NAME}Entity.swift
-struct ${FEATURE_NAME}Entity: Identifiable {
+# 1. Generate Model
+cat > "$MODELS_PATH/${FEATURE_NAME}.swift" << EOF
+//
+//  ${FEATURE_NAME}.swift
+//  Swift_MVVM_Boilerplate
+//
+//  Created by generate_feature.sh
+//
+
+import Foundation
+
+struct ${FEATURE_NAME}: Identifiable, Equatable {
+    let id: UUID
+    let name: String
+    let createdAt: Date
+}
+EOF
+
+# 2. Generate DTO
+cat > "$MODELS_PATH/DTOs/${FEATURE_NAME}DTO.swift" << EOF
+//
+//  ${FEATURE_NAME}DTO.swift
+//  Swift_MVVM_Boilerplate
+//
+//  Created by generate_feature.sh
+//
+
+import Foundation
+
+struct ${FEATURE_NAME}DTO: Codable {
     let id: String
-    // Add your properties here
-}
-EOF
-
-# Generate UseCase Protocol
-cat > "$BASE_PATH/Domain/UseCases/${FEATURE_NAME}UseCaseProtocol.swift" << EOF
-// $FEATURE_NAME/Domain/UseCases/${FEATURE_NAME}UseCaseProtocol.swift
-protocol ${FEATURE_NAME}UseCaseProtocol {
-    func execute() async throws -> ${FEATURE_NAME}Entity
-}
-EOF
-
-# Generate UseCase
-cat > "$BASE_PATH/Domain/UseCases/${FEATURE_NAME}UseCase.swift" << EOF
-// $FEATURE_NAME/Domain/UseCases/${FEATURE_NAME}UseCase.swift
-final class ${FEATURE_NAME}UseCase: ${FEATURE_NAME}UseCaseProtocol {
-    private let repository: ${FEATURE_NAME}RepositoryProtocol
+    let name: String
+    let createdAt: String
     
-    init(repository: ${FEATURE_NAME}RepositoryProtocol) {
-        self.repository = repository
-    }
-    
-    func execute() async throws -> ${FEATURE_NAME}Entity {
-        try await repository.fetch()
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case createdAt = "created_at"
     }
 }
+
+struct ${FEATURE_NAME}ListResponseDTO: Codable {
+    let data: [${FEATURE_NAME}DTO]
+}
 EOF
 
-# Generate ViewModel
-cat > "$BASE_PATH/Presentation/ViewModels/${FEATURE_NAME}ViewModel.swift" << EOF
-// $FEATURE_NAME/Presentation/ViewModels/${FEATURE_NAME}ViewModel.swift
+# 3. Generate Service Protocol
+cat > "$SERVICES_PATH/Protocols/${FEATURE_NAME}ServiceProtocol.swift" << EOF
+//
+//  ${FEATURE_NAME}ServiceProtocol.swift
+//  Swift_MVVM_Boilerplate
+//
+//  Created by generate_feature.sh
+//
+
+import Foundation
+
+protocol ${FEATURE_NAME}ServiceProtocol {
+    func fetch${FEATURE_NAME}List() async throws -> [${FEATURE_NAME}]
+}
+EOF
+
+# 4. Generate Service Implementation
+cat > "$SERVICES_PATH/${FEATURE_NAME}Service.swift" << EOF
+//
+//  ${FEATURE_NAME}Service.swift
+//  Swift_MVVM_Boilerplate
+//
+//  Created by generate_feature.sh
+//
+
+import Foundation
+
+final class ${FEATURE_NAME}Service: ${FEATURE_NAME}ServiceProtocol {
+    func fetch${FEATURE_NAME}List() async throws -> [${FEATURE_NAME}] {
+        // 1. API Call
+        let endpoint = Endpoint(
+            path: "api/${FEATURE_NAME,,}",
+            method: .get
+        )
+        let response: ${FEATURE_NAME}ListResponseDTO = try await APIClient.shared.request(endpoint)
+        
+        // 2. DTO → Model Mapping
+        let items = response.data.compactMap { dto -> ${FEATURE_NAME}? in
+            guard let id = UUID(uuidString: dto.id),
+                  let date = ISO8601DateFormatter().date(from: dto.createdAt) else {
+                return nil
+            }
+            
+            return ${FEATURE_NAME}(
+                id: id,
+                name: dto.name,
+                createdAt: date
+            )
+        }
+        
+        return items
+    }
+}
+EOF
+
+# 5. Generate ViewModel
+cat > "$SCREENS_PATH/${FEATURE_NAME}ViewModel.swift" << EOF
+//
+//  ${FEATURE_NAME}ViewModel.swift
+//  Swift_MVVM_Boilerplate
+//
+//  Created by generate_feature.sh
+//
+
 import Foundation
 
 @MainActor
 final class ${FEATURE_NAME}ViewModel: ObservableObject {
+    @Published private(set) var items: [${FEATURE_NAME}] = []
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
     
-    private let useCase: ${FEATURE_NAME}UseCaseProtocol
+    private let service: ${FEATURE_NAME}ServiceProtocol
     
-    init(useCase: ${FEATURE_NAME}UseCaseProtocol) {
-        self.useCase = useCase
+    init(service: ${FEATURE_NAME}ServiceProtocol) {
+        self.service = service
     }
     
-    func load() async {
+    func fetchItems() async {
         isLoading = true
+        errorMessage = nil
         defer { isLoading = false }
         
         do {
-            _ = try await useCase.execute()
+            items = try await service.fetch${FEATURE_NAME}List()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -316,32 +397,73 @@ final class ${FEATURE_NAME}ViewModel: ObservableObject {
 }
 EOF
 
-# Generate View
-cat > "$BASE_PATH/Presentation/Views/${FEATURE_NAME}View.swift" << EOF
-// $FEATURE_NAME/Presentation/Views/${FEATURE_NAME}View.swift
+# 6. Generate View
+cat > "$SCREENS_PATH/${FEATURE_NAME}View.swift" << EOF
+//
+//  ${FEATURE_NAME}View.swift
+//  Swift_MVVM_Boilerplate
+//
+//  Created by generate_feature.sh
+//
+
 import SwiftUI
 
 struct ${FEATURE_NAME}View: View {
     @StateObject private var viewModel = DIContainer.shared.make${FEATURE_NAME}ViewModel()
     
     var body: some View {
-        Text("$FEATURE_NAME Screen")
-            .task { await viewModel.load() }
+        List {
+            ForEach(viewModel.items) { item in
+                Text(item.name)
+            }
+        }
+        .navigationTitle("${FEATURE_NAME}")
+        .task {
+            await viewModel.fetchItems()
+        }
+        .overlay {
+            if viewModel.isLoading {
+                ProgressView()
+            }
+        }
+        .alert("Error", isPresented: .constant(viewModel.errorMessage != nil)) {
+            Button("OK") {
+                viewModel.errorMessage = nil
+            }
+        } message: {
+            if let error = viewModel.errorMessage {
+                Text(error)
+            }
+        }
     }
 }
 
 #Preview {
-    ${FEATURE_NAME}View()
+    NavigationStack {
+        ${FEATURE_NAME}View()
+    }
 }
 EOF
 
-echo "✅ Feature generated at: $BASE_PATH"
+echo "✅ Feature generated successfully!"
 echo ""
-echo "Next steps:"
-echo "1. Implement repository in Data/Repositories"
-echo "2. Register in DIContainer"
-echo "3. Add to navigation"
-echo "4. Write tests"
+echo "📁 Files created:"
+echo "  - Models/${FEATURE_NAME}.swift"
+echo "  - Models/DTOs/${FEATURE_NAME}DTO.swift"
+echo "  - Services/Protocols/${FEATURE_NAME}ServiceProtocol.swift"
+echo "  - Services/${FEATURE_NAME}Service.swift"
+echo "  - Screens/${FEATURE_NAME}/${FEATURE_NAME}View.swift"
+echo "  - Screens/${FEATURE_NAME}/${FEATURE_NAME}ViewModel.swift"
+echo ""
+echo "📝 Next steps:"
+echo "1. Register ViewModel in DIContainer:"
+echo "   func make${FEATURE_NAME}ViewModel() -> ${FEATURE_NAME}ViewModel {"
+echo "       ${FEATURE_NAME}ViewModel(service: ${FEATURE_NAME}Service())"
+echo "   }"
+echo "2. Update API endpoint path in ${FEATURE_NAME}Service"
+echo "3. Customize Model properties as needed"
+echo "4. Add to navigation"
+echo "5. Write tests for ViewModel and Service"
 ```
 
 ---
