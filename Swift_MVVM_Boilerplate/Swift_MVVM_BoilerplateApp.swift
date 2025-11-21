@@ -11,7 +11,7 @@ import SwiftUI
 struct Swift_MVVM_BoilerplateApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootCoordinatorView()
         }
     }
 }

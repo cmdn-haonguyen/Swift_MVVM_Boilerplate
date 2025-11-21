@@ -1,0 +1,19 @@
+disabled_rules:
+  - trailing_whitespace
+
+opt_in_rules:
+  - empty_count
+  - empty_string
+
+line_length: 120
+function_body_length: 60
+type_body_length: 300
+
+excluded:
+  - Pods
+  - DerivedData
+  - Build
+  - Tests
+  - .build
+  - Swift_MVVM_BoilerplateTests
+  - Swift_MVVM_BoilerplateUITests

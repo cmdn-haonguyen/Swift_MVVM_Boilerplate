@@ -1,0 +1,5 @@
+--indent 4
+--maxwidth 120
+--wraparguments before-first
+--wrapcollections before-first
+--exclude Pods,DerivedData,Build,.build,Swift_MVVM_BoilerplateTests,Swift_MVVM_BoilerplateUITests
