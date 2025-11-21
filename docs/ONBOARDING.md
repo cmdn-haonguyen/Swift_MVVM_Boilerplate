@@ -59,9 +59,9 @@ Swift_MVVM_Boilerplate/
 ├── App/                  # App entry point
 ├── Screens/              # Feature screens (Login, Home, Profile, etc.)
 │   └── Login/            # Example feature
-│       ├── LoginView.swift         # SwiftUI View
-│       ├── LoginViewModel.swift    # ViewModel
-│       └── Components/             # Feature-specific components
+│       ├── LoginViewController.swift   # UIViewController
+│       ├── LoginViewModel.swift        # ViewModel
+│       └── Views/                      # Feature-specific custom views
 ├── Models/               # Domain models & DTOs
 │   ├── User.swift
 │   └── DTOs/
@@ -73,7 +73,7 @@ Swift_MVVM_Boilerplate/
 │   ├── Network/          # API client
 │   ├── Storage/          # UserDefaults, Keychain
 │   └── Extensions/       # Shared utilities
-├── Navigation/           # Routing & coordinators
+├── Navigation/           # Coordinator pattern
 ├── Theme/                # Design system
 └── docs/                 # Documentation (you are here!)
 ```
@@ -86,7 +86,7 @@ Let's create a **Login** screen step-by-step using simple MVVM.
 
 ### Step 1: Create Folder Structure
 ```bash
-mkdir -p Swift_MVVM_Boilerplate/Screens/Login/Components
+mkdir -p Swift_MVVM_Boilerplate/Screens/Login/Views
 mkdir -p Swift_MVVM_Boilerplate/Models/DTOs
 mkdir -p Swift_MVVM_Boilerplate/Services/Protocols
 ```
@@ -206,8 +206,10 @@ enum AuthError: LocalizedError {
 #### ViewModel
 ```swift
 // Screens/Login/LoginViewModel.swift
+import Combine
+
 @MainActor
-final class LoginViewModel: ObservableObject {
+final class LoginViewModel {
     // Published properties
     @Published var email = ""
     @Published var password = ""
@@ -244,50 +246,127 @@ final class LoginViewModel: ObservableObject {
 }
 ```
 
-#### View
+#### ViewController
 ```swift
-// Screens/Login/LoginView.swift
-struct LoginView: View {
-    @StateObject private var viewModel = DIContainer.shared.makeLoginViewModel()
+// Screens/Login/LoginViewController.swift
+import UIKit
+import Combine
+
+final class LoginViewController: UIViewController {
+    // MARK: - Properties
+    private let viewModel: LoginViewModel
+    private var cancellables = Set<AnyCancellable>()
     
-    var body: some View {
-        VStack(spacing: 20) {
-            Text("Welcome Back")
-                .font(.largeTitle)
-                .bold()
-            
-            TextField("Email", text: $viewModel.email)
-                .textFieldStyle(.roundedBorder)
-                .autocapitalization(.none)
-                .keyboardType(.emailAddress)
-            
-            SecureField("Password", text: $viewModel.password)
-                .textFieldStyle(.roundedBorder)
-            
-            if let error = viewModel.errorMessage {
-                Text(error)
-                    .foregroundColor(.red)
-                    .font(.caption)
+    // MARK: - UI Components
+    private let emailTextField: UITextField = {
+        let textField = UITextField()
+        textField.placeholder = "Email"
+        textField.borderStyle = .roundedRect
+        textField.keyboardType = .emailAddress
+        textField.autocapitalizationType = .none
+        return textField
+    }()
+    
+    private let passwordTextField: UITextField = {
+        let textField = UITextField()
+        textField.placeholder = "Password"
+        textField.borderStyle = .roundedRect
+        textField.isSecureTextEntry = true
+        return textField
+    }()
+    
+    private let loginButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.setTitle("Login", for: .normal)
+        button.backgroundColor = .systemBlue
+        button.setTitleColor(.white, for: .normal)
+        button.layer.cornerRadius = 8
+        return button
+    }()
+    
+    private let loadingIndicator = UIActivityIndicatorView(style: .large)
+    
+    // MARK: - Initialization
+    init(viewModel: LoginViewModel = DIContainer.shared.makeLoginViewModel()) {
+        self.viewModel = viewModel
+        super.init(nibName: nil, bundle: nil)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    // MARK: - Lifecycle
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        setupUI()
+        setupBindings()
+    }
+    
+    // MARK: - Setup
+    private func setupUI() {
+        view.backgroundColor = .systemBackground
+        title = "Login"
+        
+        // Add subviews and constraints
+        // Layout code here...
+    }
+    
+    private func setupBindings() {
+        // Bind email
+        emailTextField.addTarget(self, action: #selector(emailChanged), for: .editingChanged)
+        
+        // Bind password
+        passwordTextField.addTarget(self, action: #selector(passwordChanged), for: .editingChanged)
+        
+        // Observe loading state
+        viewModel.$isLoading
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isLoading in
+                self?.updateLoadingState(isLoading)
             }
-            
-            Button("Login") {
-                Task { await viewModel.login() }
+            .store(in: &cancellables)
+        
+        // Observe error messages
+        viewModel.$errorMessage
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] error in
+                if let error = error {
+                    self?.showError(error)
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(!viewModel.isLoginEnabled)
-        }
-        .padding()
-        .overlay {
-            if viewModel.isLoading {
-                ProgressView()
-                    .scaleEffect(1.5)
-            }
+            .store(in: &cancellables)
+    }
+    
+    // MARK: - Actions
+    @objc private func emailChanged() {
+        viewModel.email = emailTextField.text ?? ""
+    }
+    
+    @objc private func passwordChanged() {
+        viewModel.password = passwordTextField.text ?? ""
+    }
+    
+    @objc private func loginButtonTapped() {
+        Task {
+            await viewModel.login()
         }
     }
-}
-
-#Preview {
-    LoginView()
+    
+    private func updateLoadingState(_ isLoading: Bool) {
+        loginButton.isEnabled = !isLoading
+        if isLoading {
+            loadingIndicator.startAnimating()
+        } else {
+            loadingIndicator.stopAnimating()
+        }
+    }
+    
+    private func showError(_ message: String) {
+        let alert = UIAlertController(title: "Error", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
+    }
 }
 ```
 
@@ -312,15 +391,23 @@ extension DIContainer {
 ### Step 6: Add to Navigation
 
 ```swift
-// Navigation/Routes.swift
-enum AppRoute {
-    case login
-    case home
-}
-
-// In your root coordinator
-NavigationStack {
-    LoginView()
+// Navigation/AppCoordinator.swift
+final class AppCoordinator {
+    private let navigationController: UINavigationController
+    
+    init(navigationController: UINavigationController) {
+        self.navigationController = navigationController
+    }
+    
+    func start() {
+        showLogin()
+    }
+    
+    func showLogin() {
+        let viewModel = DIContainer.shared.makeLoginViewModel()
+        let loginVC = LoginViewController(viewModel: viewModel)
+        navigationController.pushViewController(loginVC, animated: true)
+    }
 }
 ```
 
@@ -429,10 +516,10 @@ When implementing a new feature, ensure:
   - [ ] ViewModel with `@Published` properties
   - [ ] ViewModel marked with `@MainActor`
   - [ ] Computed properties for derived state
-  - [ ] View with proper SwiftUI components
-  - [ ] Error handling UI
-  - [ ] Loading states with ProgressView
-  - [ ] SwiftUI Preview added
+  - [ ] ViewController with proper UIKit components
+  - [ ] Combine bindings for ViewModel observation
+  - [ ] Error handling UI (alerts/labels)
+  - [ ] Loading states with UIActivityIndicatorView
 
 - [ ] **Testing**
   - [ ] ViewModel unit tests

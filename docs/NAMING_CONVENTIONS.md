@@ -8,15 +8,16 @@ Consistent naming improves readability, maintainability, and enables automated c
 
 | Component | Pattern | Example | Folder |
 |-----------|---------|---------|--------|
-| **View** | `<Feature>View` | `LoginView.swift` | `Screens/Login/` |
+| **ViewController** | `<Feature>ViewController` | `LoginViewController.swift` | `Screens/Login/` |
 | **ViewModel** | `<Feature>ViewModel` | `LoginViewModel.swift` | `Screens/Login/` |
 | **Service** | `<Domain>Service` | `AuthService.swift` | `Services/` |
 | **Service Protocol** | `<Domain>ServiceProtocol` | `AuthServiceProtocol.swift` | `Services/Protocols/` |
 | **Model (Domain)** | `<Entity>` | `User.swift` | `Models/` |
 | **DTO** | `<Entity>DTO` | `UserDTO.swift`, `LoginResponseDTO.swift` | `Models/DTOs/` |
 | **Protocol** | `<Name>Protocol` | `TokenStoreProtocol.swift` | Same as implementation |
-| **Router** | `Router` or `<Feature>Router` | `Router.swift`, `AppRouter.swift` | `Navigation/` |
-| **Component** | `<Feature><Component>` | `LoginButton.swift`, `HomeCard.swift` | `Screens/<Feature>/Components/` |
+| **Coordinator** | `<Feature>Coordinator` | `AppCoordinator.swift` | `Navigation/` |
+| **Custom View** | `<Feature><Component>View` | `LoginButton.swift`, `HomeCardView.swift` | `Screens/<Feature>/Views/` |
+| **Cell** | `<Feature>Cell` | `ProductCell.swift`, `UserCell.swift` | `Screens/<Feature>/Views/` |
 | **Extension** | `<Type>+<Purpose>` | `String+Validation.swift` | `Core/Extensions/` |
 | **Tests** | `<TypeName>Tests` | `LoginViewModelTests.swift` | `Tests/ViewModelTests/` |
 | **Mock** | `Mock<Name>` | `MockAuthService.swift` | `Tests/Mocks/` |
@@ -27,34 +28,36 @@ Consistent naming improves readability, maintainability, and enables automated c
 
 ## 🎯 Naming Rules by Component Type
 
-### **1. Views (SwiftUI)**
+### **1. ViewControllers**
 
-**Pattern**: `<Feature>View.swift`
+**Pattern**: `<Feature>ViewController.swift`
 
 ```swift
 // ✅ Good
-LoginView.swift
-HomeView.swift
-ProfileView.swift
-ProductListView.swift
-ProductDetailView.swift
+LoginViewController.swift
+HomeViewController.swift
+ProfileViewController.swift
+ProductListViewController.swift
+ProductDetailViewController.swift
 
 // ❌ Bad
-Login.swift              // Missing "View" suffix
-LoginScreen.swift        // Use "View" not "Screen"
-UserProfilePage.swift    // Use "View" not "Page"
+Login.swift                      // Missing "ViewController" suffix
+LoginVC.swift                    // Don't abbreviate
+LoginScreen.swift                // Use "ViewController" not "Screen"
+UserProfileViewController.swift  // Too long, simplify to ProfileViewController
 ```
 
-**For sub-views/components**:
+**For custom views/components**:
 ```swift
-// Feature-specific components
-LoginButton.swift             // In Screens/Login/Components/
-HomeHeader.swift              // In Screens/Home/Components/
-ProfileAvatar.swift           // In Screens/Profile/Components/
+// Feature-specific custom views
+LoginButton.swift                // In Screens/Login/Views/
+HomeHeaderView.swift             // In Screens/Home/Views/
+ProfileAvatarView.swift          // In Screens/Profile/Views/
+ProductCell.swift                // Table/Collection view cells
 
 // Global reusable components
-PrimaryButton.swift           // In Theme/Components/
-LoadingView.swift             // In Theme/Components/
+PrimaryButton.swift              // In Theme/Components/
+LoadingView.swift                // In Theme/Components/
 ```
 
 ---
@@ -81,12 +84,12 @@ Login_ViewModel.swift         // No underscores
 ```swift
 // ✅ Good
 @MainActor
-final class LoginViewModel: ObservableObject {
+final class LoginViewModel {
     // ...
 }
 
 // ❌ Bad
-class LoginViewModel: ObservableObject {  // Missing @MainActor and final
+class LoginViewModel {  // Missing @MainActor and final
 }
 ```
 

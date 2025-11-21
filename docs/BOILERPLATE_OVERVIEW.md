@@ -1,6 +1,6 @@
-# iOS MVVM SwiftUI Boilerplate
+# iOS MVVM UIKit Boilerplate
 
-A production-ready iOS app template using **MVVM architecture**, built with **SwiftUI** and modern **async/await** patterns.
+A production-ready iOS app template using **MVVM architecture**, built with **UIKit** and modern **async/await** patterns.
 
 ---
 
@@ -9,10 +9,10 @@ A production-ready iOS app template using **MVVM architecture**, built with **Sw
 This boilerplate provides a structured, scalable foundation for iOS apps, eliminating boilerplate setup and enforcing best practices from day one.
 
 ### Key Features
-- ✅ **Simple MVVM Architecture** (View → ViewModel → Service)
+- ✅ **Simple MVVM Architecture** (ViewController → ViewModel → Service)
 - ✅ **Protocol-based Dependency Injection** for testability
 - ✅ **Async/Await** networking with generic API client
-- ✅ **SwiftUI** with modern state management
+- ✅ **UIKit** with Combine for reactive binding
 - ✅ **Comprehensive testing** examples (Unit, Integration, UI)
 - ✅ **Feature-based screens** for easy scaling
 - ✅ **Complete Login screen example** ready to copy
@@ -23,13 +23,13 @@ This boilerplate provides a structured, scalable foundation for iOS apps, elimin
 
 ```
 ┌─────────────────────────────────────────┐
-│         View (SwiftUI)                  │
+│    View (UIViewController)              │
 │    User Interface & Interactions        │
 └──────────────┬──────────────────────────┘
-               │ @StateObject
+               │ Combine bindings
                │ User Actions
 ┌──────────────▼──────────────────────────┐
-│      ViewModel (@ObservableObject)      │
+│      ViewModel (@Published)             │
 │   Presentation Logic & State            │
 │        @Published properties            │
 └──────────────┬──────────────────────────┘
@@ -46,7 +46,7 @@ This boilerplate provides a structured, scalable foundation for iOS apps, elimin
 └─────────────────────────────────────────┘
 ```
 
-**Simple MVVM**: Only 3 main layers - View, ViewModel, and Service. Perfect for small to medium projects.
+**Simple MVVM**: Only 3 main layers - ViewController, ViewModel, and Service. Perfect for small to medium projects.
 
 **Read more**: [ARCHITECTURE.md](./ARCHITECTURE.md)
 
@@ -59,9 +59,9 @@ Swift_MVVM_Boilerplate/
 ├── App/                  # App entry point
 ├── Screens/              # Feature screens
 │   ├── Login/            # Example: Login feature
-│   │   ├── LoginView.swift
+│   │   ├── LoginViewController.swift
 │   │   ├── LoginViewModel.swift
-│   │   └── Components/   # Feature-specific components
+│   │   └── Views/        # Feature-specific custom views
 │   ├── Home/
 │   └── Profile/
 ├── Models/               # Domain models & DTOs
@@ -75,7 +75,7 @@ Swift_MVVM_Boilerplate/
 │   ├── Network/          # API client
 │   ├── Storage/          # UserDefaults, Keychain
 │   └── Extensions/       # Utilities
-├── Navigation/           # Routing
+├── Navigation/           # Coordinator pattern
 ├── Theme/                # Design system
 └── docs/                 # Documentation
 ```
@@ -92,7 +92,7 @@ Swift_MVVM_Boilerplate/
 ```bash
 git clone <repository-url>
 cd Swift_MVVM_Boilerplate
-./Scripts/bootstrap.sh  # Install SwiftLint, SwiftFormat
+./Scripts/bootstrap.sh  # Install SwiftLint, SwiftFormat (optional)
 ```
 
 ### 2. Open Project
@@ -180,11 +180,12 @@ This boilerplate includes a **complete Login screen** implementation:
 ## 🔧 Technologies
 
 - **Language**: Swift 5.9+
-- **UI Framework**: SwiftUI
+- **UI Framework**: UIKit
 - **Minimum iOS**: 15.0
 - **Concurrency**: async/await
 - **Networking**: URLSession (generic APIClient)
-- **Architecture**: Simple MVVM (View → ViewModel → Service)
+- **Architecture**: Simple MVVM (ViewController → ViewModel → Service)
+- **Reactive Binding**: Combine framework
 - **Dependency Injection**: Protocol-based factory pattern
 - **Testing**: XCTest
 

@@ -1,6 +1,6 @@
 # 🤖 GitHub Copilot Integration Guide
 
-This boilerplate includes **GitHub Copilot prompt files** that automatically generate production-ready iOS code following **Simple MVVM Architecture** (3 layers: View → ViewModel → Service).
+This boilerplate includes **GitHub Copilot prompt files** that automatically generate production-ready iOS code following **Simple MVVM Architecture** (3 layers: ViewController → ViewModel → Service).
 
 ## 🎯 What This Enables
 
@@ -45,7 +45,7 @@ docs/
 1. **Create new Xcode project**
    ```bash
    # In Xcode: File → New → Project → iOS App
-   # Name: {{PROJECT_NAME}}, Interface: SwiftUI, Language: Swift
+   # Name: {{PROJECT_NAME}}, Interface: Storyboard, Language: Swift
    ```
 
 2. **Copy boilerplate documentation**
@@ -81,7 +81,7 @@ docs/
    ```
    /generate-login
    ```
-   Creates: LoginView, LoginViewModel, AuthService (only 3 layers)
+   Creates: LoginViewController, LoginViewModel, AuthService (only 3 layers)
 
 6. **Generate more features**
    

@@ -1,13 +1,13 @@
-A production-ready iOS boilerplate with **Simple MVVM Architecture** (3 layers), **SwiftUI**, and **GitHub Copilot integration** for automated code generation.
+A production-ready iOS boilerplate with **Simple MVVM Architecture** (3 layers), **UIKit**, and **GitHub Copilot integration** for automated code generation.
 
 
 ## 🎯 What Makes This Special?
 
-1. ✅ **Simple 3-Layer MVVM** - View → ViewModel → Service (no Clean Architecture complexity)
+1. ✅ **Simple 3-Layer MVVM** - ViewController → ViewModel → Service (no Clean Architecture complexity)
 2. ✅ **AI Commands with Auto-Detection** - Type `/setup-project` and AI detects your project name from `.xcodeproj`
 3. ✅ **No Manual Configuration** - No need to replace "YourApp" or "PROJECT_NAME" placeholders
 4. ✅ **Complete Documentation** (`docs/`) - AI reads and follows all patterns
-5. ✅ **Production-Ready Examples** - Working Login flow in `docs/ONBOARDING.md`
+5. ✅ **Production-Ready Examples** - Working Login flow with UIKit in `docs/ONBOARDING.md`
 6. ✅ **Copy-Paste Ready** - Copy `docs/` and `.github/` to any project
 
 ---
@@ -30,7 +30,7 @@ code .
 
 # 4. Use simple commands in Copilot Chat (Cmd + I):
 /setup-project          # ✨ AI auto-detects "MyAwesomeApp"
-/generate-login         # ✨ Generates complete login (3 layers: View, ViewModel, Service)
+/generate-login         # ✨ Generates complete login (3 layers: ViewController, ViewModel, Service)
 /generate-feature Profile  # ✨ Generates Profile feature (only 3 layers)
 ```
 
@@ -54,7 +54,7 @@ open Swift_MVVM_Boilerplate.xcworkspace
 | Command | What It Does | Auto-Detect |
 |---------|--------------|-------------|
 | `/setup-project` | Generates project structure (Core, DI, Screens/, Models/, Services/) | ✅ Yes |
-| `/generate-login` | Creates login with 3 layers (View, ViewModel, Service) + tests | ✅ Yes |
+| `/generate-login` | Creates login with 3 layers (ViewController, ViewModel, Service) + tests | ✅ Yes |
 | `/generate-feature <name>` | Generates feature with simple MVVM (no UseCase/Repository) | ✅ Yes |
 
 ---
@@ -69,12 +69,12 @@ Command: /setup-project
 AI: "Detected project name: MyAwesomeApp" ✅
 
 Generated files automatically use:
-- struct MyAwesomeAppApp: App
+- class AppDelegate: UIResponder, UIApplicationDelegate
 - @testable import MyAwesomeApp
 - Namespace: MyAwesomeApp
 
 Architecture: Simple MVVM (3 layers only)
-- Screens/Login/LoginView.swift
+- Screens/Login/LoginViewController.swift
 - Screens/Login/LoginViewModel.swift
 - Services/AuthService.swift
 ```
@@ -97,7 +97,7 @@ code .
 
 # Day 3: Generate code with Copilot Chat
 /setup-project          # AI: "Detected YourApp" ✅
-/generate-login         # Creates login (View, ViewModel, Service)
+/generate-login         # Creates login (ViewController, ViewModel, Service)
 /generate-feature Tasks # Creates tasks feature (3 layers only)
 
 # Day 4: Build and ship! 🚀

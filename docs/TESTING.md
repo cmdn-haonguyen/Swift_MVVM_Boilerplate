@@ -30,7 +30,7 @@
 
 ### ❌ Don't Test
 1. **Trivial getters/setters**
-2. **SwiftUI views without logic**
+2. **UIViewController layout code**
 3. **Property declarations**
 4. **Dependency injection wiring**
 
@@ -540,22 +540,22 @@ final class ProductServiceTests: XCTestCase {
 
 ## 2. Integration Testing with Mock Server
 
-### 2.1 Mock Server với URLProtocol
+### 2.1 Mock Server with URLProtocol
 
-Giả lập toàn bộ HTTP layer (URL, method, headers, status code, delay, timeout):
+Mock the entire HTTP layer (URL, method, headers, status code, delay, timeout):
 
 ```swift
 // TestHelpers/MockURLProtocol.swift
 import Foundation
 
-/// Mock URLProtocol để giả lập HTTP requests/responses
+/// Mock URLProtocol to simulate HTTP requests/responses
 final class MockURLProtocol: URLProtocol {
     // MARK: - Static Configuration
     
-    /// Closure để xác định response cho mỗi request
+    /// Closure to determine response for each request
     static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data?))?
     
-    /// Delay trước khi trả về response (milliseconds)
+    /// Delay before returning response (milliseconds)
     static var responseDelay: UInt64 = 0
     
     /// Simulate timeout
@@ -719,14 +719,14 @@ final class MockServerManager {
 }
 ```
 
-### 2.4 URLSession với Mock Server
+### 2.4 URLSession with Mock Server
 
 ```swift
 // TestHelpers/URLSession+Mock.swift
 import Foundation
 
 extension URLSession {
-    /// Tạo URLSession sử dụng MockURLProtocol
+    /// Create URLSession using MockURLProtocol
     static func makeMockSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [MockURLProtocol.self]
@@ -972,13 +972,13 @@ final class LoginIntegrationTests: XCTestCase {
 
 ---
 
-## 3. SwiftUI Testing
+## 3. UI Testing
 
 ```swift
-// UITests/LoginViewTests.swift
+// UITests/LoginViewControllerUITests.swift
 import XCTest
 
-final class LoginViewUITests: XCTestCase {
+final class LoginViewControllerUITests: XCTestCase {
     var app: XCUIApplication!
     
     override func setUpWithError() throws {
@@ -989,8 +989,8 @@ final class LoginViewUITests: XCTestCase {
     
     func testLoginFlow_Success() {
         // Given
-        let emailField = app.textFields["Enter your email"]
-        let passwordField = app.secureTextFields["Enter your password"]
+        let emailField = app.textFields["Email"]
+        let passwordField = app.secureTextFields["Password"]
         let loginButton = app.buttons["Login"]
         
         // When

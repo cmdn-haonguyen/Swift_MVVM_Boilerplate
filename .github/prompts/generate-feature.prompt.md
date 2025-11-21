@@ -430,53 +430,87 @@ final class {{FEATURE_NAME}}ViewModel: ObservableObject {
 }
 ```
 
-#### Views/[Feature]View.swift
+#### Views/[Feature]ViewController.swift
 ```swift
-struct [Feature]View: View {
-    @StateObject private var viewModel = DIContainer.shared.make[Feature]ViewModel()
-    @FocusState private var focusedField: Field?
-    
-    var body: some View {
-        NavigationView {
-            contentView
-                .navigationTitle("[Feature]")
-                .task { await viewModel.load() }
-        }
-    }
-    
-    private var contentView: some View {
-        Group {
-            if viewModel.isLoading {
-                ProgressView()
-            } else if let error = viewModel.errorMessage {
-                errorView(message: error)
-            } else {
-                mainContent
-            }
-        }
-    }
-    
-    private var mainContent: some View {
-        // Your UI here
-        List {
-            // Content
-        }
-    }
-    
-    private func errorView(message: String) -> some View {
-        VStack {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.largeTitle)
-            Text(message)
-            Button("Retry") {
-                Task { await viewModel.load() }
-            }
-        }
-    }
-}
+import UIKit
+import Combine
 
-#Preview {
-    [Feature]View()
+final class [Feature]ViewController: UIViewController {
+    private let viewModel: [Feature]ViewModel
+    private var cancellables = Set<AnyCancellable>()
+    
+    private let tableView = UITableView()
+    private let loadingIndicator = UIActivityIndicatorView(style: .large)
+    private let errorLabel = UILabel()
+    
+    init(viewModel: [Feature]ViewModel = DIContainer.shared.make[Feature]ViewModel()) {
+        self.viewModel = viewModel
+        super.init(nibName: nil, bundle: nil)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        setupUI()
+        setupBindings()
+        
+        Task {
+            await viewModel.load()
+        }
+    }
+    
+    private func setupUI() {
+        view.backgroundColor = .systemBackground
+        title = "[Feature]"
+        
+        // Add subviews and constraints
+        // Setup tableView, loadingIndicator, errorLabel
+    }
+    
+    private func setupBindings() {
+        viewModel.$items
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.tableView.reloadData()
+            }
+            .store(in: &cancellables)
+        
+        viewModel.$isLoading
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isLoading in
+                self?.updateLoadingState(isLoading)
+            }
+            .store(in: &cancellables)
+        
+        viewModel.$errorMessage
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] error in
+                self?.updateErrorState(error)
+            }
+            .store(in: &cancellables)
+    }
+    
+    private func updateLoadingState(_ isLoading: Bool) {
+        if isLoading {
+            loadingIndicator.startAnimating()
+            tableView.isHidden = true
+        } else {
+            loadingIndicator.stopAnimating()
+            tableView.isHidden = false
+        }
+    }
+    
+    private func updateErrorState(_ error: String?) {
+        if let error = error {
+            errorLabel.text = error
+            errorLabel.isHidden = false
+        } else {
+            errorLabel.isHidden = true
+        }
+    }
 }
 ```
 
@@ -490,14 +524,10 @@ Create in `Core/DI/`:
 ```swift
 extension DIContainer {
     func make[Feature]ViewModel() -> [Feature]ViewModel {
-        [Feature]ViewModel(useCase: make[Action]UseCase())
+        let service = [Feature]Service()
+        return [Feature]ViewModel(service: service)
     }
-    
-    private func make[Action]UseCase() -> [Action]UseCaseProtocol {
-        [Action]UseCase(repository: make[Entity]Repository())
-    }
-    
-    private func make[Entity]Repository() -> [Entity]RepositoryProtocol {
+}
         [Entity]Repository(remoteService: make[Entity]RemoteService())
     }
     
@@ -648,26 +678,22 @@ Requirements:
 
 ## What Gets Generated - Detailed Breakdown
 
-### File Structure Created
+### File Structure Created (Simple MVVM - Only 3 Layers)
 ```
-Modules/
-└── [FeatureName]/
-    ├── Domain/
-    │   ├── Entities/
-    │   │   └── [Entity].swift
-    │   ├── UseCases/
-    │   │   ├── [Action]UseCaseProtocol.swift
-    │   │   └── [Action]UseCase.swift
-    │   └── Errors/
-    │       └── [Feature]Error.swift
-    ├── Data/
-    │   ├── DTOs/
-    │   │   ├── [Entity]DTO.swift
-    │   │   └── [Entity]RequestDTO.swift (if needed)
-    │   ├── Mappers/
-    │   │   └── [Entity]Mapper.swift
-    │   ├── Services/
-    │   │   ├── [Entity]RemoteServiceProtocol.swift
+Screens/[FeatureName]/
+├── [Feature]ViewController.swift
+├── [Feature]ViewModel.swift
+└── Views/ (if complex UI)
+
+Models/
+├── [Entity].swift
+└── DTOs/
+    ├── [Entity]DTO.swift
+    └── [Entity]RequestDTO.swift (if needed)
+
+Services/
+├── Protocols/
+│   └── [Feature]ServiceProtocol.swift
     │   │   └── [Entity]RemoteService.swift
     │   └── Repositories/
     │       ├── [Entity]RepositoryProtocol.swift
@@ -681,6 +707,8 @@ Modules/
         └── ViewModels/
             └── [Feature]ViewModel.swift
 
+└── [Feature]Service.swift
+
 Core/
 └── DI/
     └── DIContainer+[Feature].swift
@@ -688,12 +716,9 @@ Core/
 {{PROJECT_NAME}}Tests/
 └── [Feature]Tests/
     ├── [Feature]ViewModelTests.swift
-    ├── [Action]UseCaseTests.swift
-    ├── [Entity]RepositoryTests.swift
+    ├── [Feature]ServiceTests.swift
     └── Mocks/
-        ├── Mock[Action]UseCase.swift
-        ├── Mock[Entity]Repository.swift
-        └── Mock[Entity]RemoteService.swift
+        └── Mock[Feature]Service.swift
 ```
 
 ### Code Quality Guarantees
@@ -701,12 +726,12 @@ Core/
 Every generated feature will have:
 
 ✅ **Architecture Compliance:**
+- Simple 3-layer MVVM (ViewController → ViewModel → Service)
 - Clean separation of concerns
-- Dependency flow: View → ViewModel → UseCase → Repository → Service
-- No layer violations
+- No unnecessary abstraction layers
 
-✅ **Protocol-Based DI:**
-- All dependencies injected via protocols
+✅ **Protocol-Based Services:**
+- Services have protocols for testing
 - Easy to mock for testing
 - Loose coupling
 
@@ -721,14 +746,15 @@ Every generated feature will have:
 - @Published for reactive updates
 - No force unwraps (!)
 
-✅ **SwiftUI Best Practices:**
-- Extracted computed properties for complex views
+✅ **UIKit Best Practices:**
+- Programmatic UI with Auto Layout
+- Combine bindings for reactive updates
 - Loading/error states handled
-- Proper state management
-- Preview providers
+- Proper view lifecycle management
 
 ✅ **Testing:**
-- 80%+ code coverage
+- 90%+ ViewModel coverage
+- 85%+ Service coverage
 - All business logic tested
 - Mock objects provided
 - Test scenarios cover success/failure cases
@@ -744,16 +770,16 @@ Every generated feature will have:
 
 After generation, verify:
 
-- [ ] All layers created (Domain, Data, Presentation)
-- [ ] Protocols defined for all services, repositories, use cases
+- [ ] Only 3 layers created (ViewController, ViewModel, Service)
+- [ ] Protocol defined for Service
 - [ ] Error handling with typed domain errors
-- [ ] DTO → Entity mapping in repository
+- [ ] DTO → Model mapping in Service (inline)
 - [ ] ViewModel marked with @MainActor
 - [ ] Published properties use `private(set)`
 - [ ] No force unwraps (!)
-- [ ] SwiftUI preview included
-- [ ] DI registration complete
-- [ ] Unit tests generated
+- [ ] Combine bindings implemented
+- [ ] DI registration complete (ViewModel only)
+- [ ] Unit tests generated (ViewModel 90%+, Service 85%+)
 - [ ] Code follows naming conventions from `docs/NAMING_CONVENTIONS.md`
 
 ---

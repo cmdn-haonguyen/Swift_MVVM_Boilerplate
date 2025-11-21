@@ -189,16 +189,16 @@ enum Configuration {
 #### File: `Theme/DesignTokens.swift`
 
 ```swift
-import SwiftUI
+import UIKit
 
 enum DesignTokens {
     // Colors
     enum Colors {
-        static let primary = Color.blue
-        static let secondary = Color.gray
-        static let background = Color(.systemBackground)
-        static let error = Color.red
-        static let success = Color.green
+        static let primary = UIColor.systemBlue
+        static let secondary = UIColor.systemGray
+        static let background = UIColor.systemBackground
+        static let error = UIColor.systemRed
+        static let success = UIColor.systemGreen
     }
     
     // Spacing
@@ -212,10 +212,10 @@ enum DesignTokens {
     
     // Typography
     enum Typography {
-        static let title = Font.largeTitle
-        static let headline = Font.headline
-        static let body = Font.body
-        static let caption = Font.caption
+        static let title = UIFont.preferredFont(forTextStyle: .largeTitle)
+        static let headline = UIFont.preferredFont(forTextStyle: .headline)
+        static let body = UIFont.preferredFont(forTextStyle: .body)
+        static let caption = UIFont.preferredFont(forTextStyle: .caption1)
     }
     
     // Corner Radius
@@ -229,24 +229,19 @@ enum DesignTokens {
 
 ---
 
-#### File: `Extensions/View+Extension.swift`
+#### File: `Extensions/UIView+Extension.swift`
 
 ```swift
-import SwiftUI
+import UIKit
 
-extension View {
-    func cornerRadius(_ radius: CGFloat, corners: UIRectCorner) -> some View {
-        clipShape(RoundedCorner(radius: radius, corners: corners))
+extension UIView {
+    func addSubviews(_ views: UIView...) {
+        views.forEach { addSubview($0) }
     }
-}
-
-struct RoundedCorner: Shape {
-    var radius: CGFloat = .infinity
-    var corners: UIRectCorner = .allCorners
     
-    func path(in rect: CGRect) -> Path {
+    func roundCorners(corners: UIRectCorner, radius: CGFloat) {
         let path = UIBezierPath(
-            roundedRect: rect,
+            roundedRect: bounds,
             byRoundingCorners: corners,
             cornerRadii: CGSize(width: radius, height: radius)
         )

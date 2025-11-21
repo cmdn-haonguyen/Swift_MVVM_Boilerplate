@@ -1,19 +1,19 @@
 # Architecture
 
 ## Overview
-This boilerplate applies **MVVM (Model-View-ViewModel)** pattern for SwiftUI apps - a simpler, more straightforward architecture suitable for small to medium-sized projects:
+This boilerplate applies **MVVM (Model-View-ViewModel)** pattern for UIKit apps - a simpler, more straightforward architecture suitable for small to medium-sized projects:
 
 ```
 ┌─────────────────────────────────────────┐
-│         View (SwiftUI)                  │
+│         View (UIViewController)         │
 │    User Interface & User Interactions   │
 └──────────────┬──────────────────────────┘
-               │ @StateObject / @ObservedObject
+               │ Observe ViewModel properties
                │ User Actions (Button taps, etc.)
 ┌──────────────▼──────────────────────────┐
-│      ViewModel (@ObservableObject)      │
+│      ViewModel (Observable)             │
 │   Presentation Logic & State Management │
-│        @Published properties            │
+│    Observable/Combine properties        │
 └──────────────┬──────────────────────────┘
                │ Protocol-based calls
                │ Business logic & API requests
@@ -113,49 +113,76 @@ Service throws AuthError.invalidCredentials
   ↓
 ViewModel catches error
   ↓
-@Published var errorMessage = "Invalid email or password"
+errorMessage = "Invalid email or password"
   ↓
-View displays error alert
+View observes change and displays error alert
 ```
 
 ## Layer Responsibilities
 
-### **View Layer** (SwiftUI Views)
+### **View Layer** (UIViewController)
 ✅ **Do:**
 - Render UI based on ViewModel state
 - Handle user interactions (button taps, text input)
-- Use `@StateObject` to create ViewModel
-- Use `@Published` properties from ViewModel
-- Extract reusable components into subviews
+- Bind to ViewModel properties using Combine or callbacks
+- Update UI when ViewModel state changes
+- Extract reusable components into custom UIViews
 
 ❌ **Don't:**
-- Put business logic in Views
+- Put business logic in ViewControllers
 - Make API calls directly
 - Store application state
 - Perform data validation beyond UI constraints
 
 **Example:**
 ```swift
-struct LoginView: View {
-    @StateObject private var viewModel = DIContainer.shared.makeLoginViewModel()
+final class LoginViewController: UIViewController {
+    private let viewModel = DIContainer.shared.makeLoginViewModel()
+    private var cancellables = Set<AnyCancellable>()
     
-    var body: some View {
-        VStack {
-            TextField("Email", text: $viewModel.email)
-            SecureField("Password", text: $viewModel.password)
-            
-            Button("Login") {
-                Task { await viewModel.login() }
+    private let emailTextField = UITextField()
+    private let passwordTextField = UITextField()
+    private let loginButton = UIButton()
+    
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        setupUI()
+        bindViewModel()
+    }
+    
+    private func bindViewModel() {
+        // Bind loading state
+        viewModel.$isLoading
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isLoading in
+                self?.loginButton.isEnabled = !isLoading
             }
-            .disabled(!viewModel.isLoginEnabled)
+            .store(in: &cancellables)
+        
+        // Bind error message
+        viewModel.$errorMessage
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] error in
+                if let error = error {
+                    self?.showError(error)
+                }
+            }
+            .store(in: &cancellables)
+    }
+    
+    @objc private func loginTapped() {
+        Task {
+            await viewModel.login()
+        }
+    }
         }
     }
 }
 ```
 
-### **ViewModel Layer** (@ObservableObject)
+### **ViewModel Layer** (Observable)
 ✅ **Do:**
-- Manage UI state with `@Published` properties
+- Manage UI state with observable properties (Combine `@Published` or callbacks)
 - Coordinate between View and Service
 - Handle user input validation
 - Transform service data for UI display
@@ -166,7 +193,7 @@ struct LoginView: View {
 - Make direct API calls (use Service layer)
 - Parse JSON or handle network details
 - Contain complex business logic (delegate to Service)
-- Reference UIKit/AppKit components
+- Reference UIKit views or controllers directly
 
 **Example:**
 ```swift
@@ -301,35 +328,45 @@ struct UserDTO: Codable {
 ## Navigation / Routing
 
 ### Simple Navigation (for small apps)
-Use SwiftUI's native navigation:
+Use UIKit's native navigation:
 ```swift
-NavigationStack {
-    LoginView()
-        .navigationDestination(isPresented: $viewModel.isLoginSuccess) {
-            HomeView()
-        }
-}
+// In ViewController
+let homeVC = HomeViewController()
+navigationController?.pushViewController(homeVC, animated: true)
+
+// Or present modally
+let loginVC = LoginViewController()
+present(loginVC, animated: true)
 ```
 
-### Router Pattern (for larger apps)
+### Coordinator Pattern (for larger apps)
 Centralize navigation logic:
 ```swift
-enum Route {
-    case login
-    case home
-    case profile(userId: String)
+protocol Coordinator {
+    var navigationController: UINavigationController { get }
+    func start()
 }
 
-@MainActor
-class Router: ObservableObject {
-    @Published var path = NavigationPath()
+final class AppCoordinator: Coordinator {
+    let navigationController: UINavigationController
     
-    func navigate(to route: Route) {
-        path.append(route)
+    init(navigationController: UINavigationController) {
+        self.navigationController = navigationController
     }
     
-    func back() {
-        path.removeLast()
+    func start() {
+        showLogin()
+    }
+    
+    func showLogin() {
+        let viewModel = DIContainer.shared.makeLoginViewModel()
+        let loginVC = LoginViewController(viewModel: viewModel)
+        navigationController.pushViewController(loginVC, animated: true)
+    }
+    
+    func showHome() {
+        let homeVC = HomeViewController()
+        navigationController.pushViewController(homeVC, animated: true)
     }
 }
 ```

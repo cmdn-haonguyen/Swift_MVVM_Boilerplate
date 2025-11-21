@@ -87,24 +87,41 @@ enum Config {
 }
 ```
 
-## Usage in SwiftUI Views
+## Usage in ViewControllers
 
 ### Creating ViewModels
 
 ```swift
-// Screens/Login/LoginView.swift
-struct LoginView: View {
-    @StateObject private var viewModel = DIContainer.shared.makeLoginViewModel()
+// Screens/Login/LoginViewController.swift
+import UIKit
+import Combine
+
+final class LoginViewController: UIViewController {
+    private let viewModel: LoginViewModel
+    private var cancellables = Set<AnyCancellable>()
     
-    var body: some View {
-        VStack {
-            TextField("Email", text: $viewModel.email)
-            SecureField("Password", text: $viewModel.password)
-            
-            Button("Login") {
-                Task { await viewModel.login() }
+    init(viewModel: LoginViewModel = DIContainer.shared.makeLoginViewModel()) {
+        self.viewModel = viewModel
+        super.init(nibName: nil, bundle: nil)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        setupBindings()
+    }
+    
+    private func setupBindings() {
+        // Bind ViewModel properties using Combine
+        viewModel.$isLoading
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isLoading in
+                // Update UI
             }
-        }
+            .store(in: &cancellables)
     }
 }
 ```
@@ -113,7 +130,8 @@ struct LoginView: View {
 
 **❌ Without DI (Hard to test):**
 ```swift
-final class LoginViewModel: ObservableObject {
+@MainActor
+final class LoginViewModel {
     private let authService = AuthService() // Hardcoded dependency
     
     func login() async {
@@ -124,7 +142,8 @@ final class LoginViewModel: ObservableObject {
 
 **✅ With DI (Easy to test):**
 ```swift
-final class LoginViewModel: ObservableObject {
+@MainActor
+final class LoginViewModel {
     private let authService: AuthServiceProtocol // Protocol dependency
     
     init(authService: AuthServiceProtocol) {
@@ -286,7 +305,7 @@ final class AuthServiceTests: XCTestCase {
 ### What Gets Injected?
 
 ```
-View (SwiftUI)
+ViewController (UIKit)
   ↓ creates via DIContainer
 ViewModel
   ↓ depends on (injected)
@@ -414,20 +433,41 @@ extension DIContainer {
 }
 ```
 
-### 5. Use in View
+### 5. Use in ViewController
 
 ```swift
-// Screens/Products/ProductListView.swift
-struct ProductListView: View {
-    @StateObject private var viewModel = DIContainer.shared.makeProductListViewModel()
+// Screens/Products/ProductListViewController.swift
+final class ProductListViewController: UIViewController {
+    private let viewModel: ProductListViewModel
+    private var cancellables = Set<AnyCancellable>()
+    private let tableView = UITableView()
     
-    var body: some View {
-        List(viewModel.products) { product in
-            Text(product.name)
-        }
-        .task {
+    init(viewModel: ProductListViewModel = DIContainer.shared.makeProductListViewModel()) {
+        self.viewModel = viewModel
+        super.init(nibName: nil, bundle: nil)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        setupUI()
+        setupBindings()
+        
+        Task {
             await viewModel.loadProducts()
         }
+    }
+    
+    private func setupBindings() {
+        viewModel.$products
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.tableView.reloadData()
+            }
+            .store(in: &cancellables)
     }
 }
 ```

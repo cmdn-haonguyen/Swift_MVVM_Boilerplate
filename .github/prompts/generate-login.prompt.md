@@ -18,9 +18,9 @@ A production-ready Login screen with:
 - ✅ Email & password form with validation
 - ✅ Loading states and error handling
 - ✅ Secure token storage (Keychain)
-- ✅ Simple MVVM architecture (View → ViewModel → Service)
+- ✅ Simple MVVM architecture (ViewController → ViewModel → Service)
 - ✅ Unit tests for ViewModel and Service
-- ✅ SwiftUI best practices
+- ✅ UIKit with Combine for reactive binding
 
 **Reference**: Follow the implementation guide in `docs/ONBOARDING.md`
 
@@ -68,10 +68,10 @@ Generate the Login feature with these specifications:
 
 ```
 Screens/Login/
-├── LoginView.swift
+├── LoginViewController.swift
 ├── LoginViewModel.swift
-└── Components/
-    └── (optional UI components)
+└── Views/
+    └── (optional custom views)
 
 Models/
 ├── User.swift
@@ -87,9 +87,8 @@ Services/
 Core/
 ├── DI/
 │   └── DIContainer+Login.swift
-└── Security/
-    ├── TokenStoreProtocol.swift
-    └── KeychainTokenStore.swift
+└── Storage/
+    └── TokenStore.swift (singleton)
 
 Extensions/
 └── String+Validation.swift
@@ -240,8 +239,10 @@ final class AuthService: AuthServiceProtocol {
 **File**: `Screens/Login/LoginViewModel.swift`
 
 ```swift
+import Combine
+
 @MainActor
-final class LoginViewModel: ObservableObject {
+final class LoginViewModel {
     @Published var email: String = ""
     @Published var password: String = ""
     @Published private(set) var isLoading = false
@@ -275,29 +276,30 @@ final class LoginViewModel: ObservableObject {
 
 ---
 
-### 6. LoginView
+### 6. LoginViewController
 
-**File**: `Screens/Login/LoginView.swift`
+**File**: `Screens/Login/LoginViewController.swift`
 
 Include:
-- Logo/header section
-- Email TextField with validation
-- Password SecureField
-- "Forgot Password?" link
-- Login button (disabled when invalid)
-- Error display with dismiss
-- Loading indicator
-- Success alert
-- SwiftUI Preview
+- UIKit imports with Combine
+- Programmatic UI setup with Auto Layout
+- Email UITextField with validation
+- Password UITextField (secure entry)
+- "Forgot Password?" button
+- Login UIButton (disabled when invalid)
+- Error UILabel for error display
+- UIActivityIndicatorView for loading
+- Success UIAlertController
+- Combine bindings for ViewModel observation
 
 ---
 
-### 7. TokenStore
+### 7. TokenStore (Singleton)
 
-**File**: `Core/Security/TokenStoreProtocol.swift`
-**File**: `Core/Security/KeychainTokenStore.swift`
+**File**: `Core/Storage/TokenStore.swift`
 
-Protocol with:
+Singleton class with:
+- `static let shared = TokenStore()`
 - `func save(accessToken: String, refreshToken: String) throws`
 - `func getAccessToken() throws -> String?`
 - `func getRefreshToken() throws -> String?`
@@ -359,8 +361,8 @@ After generation, the Login screen should:
 - [ ] Success state triggers navigation
 - [ ] No force unwraps in code
 - [ ] Service protocol properly defined
-- [ ] SwiftUI preview works
-- [ ] Only 3 layers: View → ViewModel → Service
+- [ ] Combine bindings work correctly
+- [ ] Only 3 layers: ViewController → ViewModel → Service
 
 ---
 
@@ -378,7 +380,7 @@ Additional docs:
 
 ## After Generation
 
-1. Add LoginView to your app's navigation
+1. Add LoginViewController to your app's Coordinator
 2. Configure API base URL in `Configurations/Configs.swift`
 3. Test on simulator
 4. Run tests: `Cmd + U`

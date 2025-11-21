@@ -56,44 +56,56 @@ class Login_View_Model { }  // No underscores
 
 ### File Structure
 
-#### View Files
+#### ViewController Files
 ```swift
 // 1. Imports
-import SwiftUI
+import UIKit
+import Combine
 
 // 2. Type Definition
-struct LoginView: View {
+final class LoginViewController: UIViewController {
     // 3. Properties
-    @StateObject private var viewModel = DIContainer.shared.makeLoginViewModel()
-    @State private var showPassword = false
+    private let viewModel: LoginViewModel
+    private var cancellables = Set<AnyCancellable>()
     
-    // 4. Body
-    var body: some View {
-        VStack {
-            headerView
-            formView
-            loginButton
+    // 4. UI Components
+    private let emailTextField = UITextField()
+    private let passwordTextField = UITextField()
+    private let loginButton = UIButton()
+    private let loadingIndicator = UIActivityIndicatorView()
+    
+    // 5. Initialization
+    init(viewModel: LoginViewModel = DIContainer.shared.makeLoginViewModel()) {
+        self.viewModel = viewModel
+        super.init(nibName: nil, bundle: nil)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    // 6. Lifecycle
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        setupUI()
+        setupBindings()
+    }
+    
+    // 7. Setup Methods
+    private func setupUI() {
+        // Layout code
+    }
+    
+    private func setupBindings() {
+        // Combine bindings
+    }
+    
+    // 8. Actions
+    @objc private func loginButtonTapped() {
+        Task {
+            await viewModel.login()
         }
     }
-    
-    // 5. Computed Properties (View Builders)
-    private var headerView: some View {
-        // ...
-    }
-    
-    private var formView: some View {
-        // ...
-    }
-    
-    // 6. Private Helpers
-    private func submitLogin() {
-        // ...
-    }
-}
-
-// 7. Previews
-#Preview {
-    LoginView()
 }
 ```
 
@@ -101,11 +113,11 @@ struct LoginView: View {
 ```swift
 // 1. Imports
 import Foundation
-import SwiftUI
+import Combine
 
 // 2. Type Definition
 @MainActor
-final class LoginViewModel: ObservableObject {
+final class LoginViewModel {
     // 3. Published Properties
     @Published var email = ""
     @Published var password = ""

@@ -75,24 +75,26 @@ Requirements:
 ## ✨ What Gets Generated
 
 ### `/setup-project`
-- Core/Network/APIClient.swift
-- Core/DI/DIContainer.swift
+- Core/Network/APIClient.swift (singleton)
+- Core/DI/DIContainer.swift (creates ViewModels only)
+- Core/Storage/TokenStore.swift (singleton)
 - Configurations/
-- Theme/
+- Theme/ (UIKit design tokens)
 - Scripts/
 - .swiftlint.yml
+- Folder structure: Screens/, Models/, Services/
 
 ### `/generate-login`
-- Modules/Login/Domain/ (User, LoginUseCase, AuthError)
-- Modules/Login/Data/ (DTOs, Mapper, Repository, Service)
-- Modules/Login/Presentation/ (LoginViewModel, LoginView)
-- Tests with mocks
+- Models/ (User, LoginRequestDTO, LoginResponseDTO, AuthError)
+- Services/ (AuthServiceProtocol, AuthService)
+- Screens/Login/ (LoginViewController, LoginViewModel)
+- Tests with mocks (ViewModel 90%+, Service 85%+)
 
 ### `/generate-feature <Name>`
 **Basic Usage:**
 - Same structure as Login
 - Customized for your feature
-- All layers + tests
+- Only 3 layers + tests
 
 **With Requirements (Recommended):**
 ```bash
@@ -105,12 +107,12 @@ Requirements:
 - Validation: Name required (2-50 chars)
 ```
 
-**What Gets Generated:**
-- Domain: Entity, UseCase(s), Errors
-- Data: DTOs, Mapper, Repository, Service
-- Presentation: ViewModel, View with all specified fields
-- Tests: Complete test suite with mocks
-- DI: Dependency injection setup
+**What Gets Generated (Simple MVVM - 3 Layers Only):**
+- Models: Entity + DTOs + Errors
+- Services: ServiceProtocol + Service (handles validation + API + mapping)
+- Screens: ViewController + ViewModel with UIKit/Combine
+- Tests: ViewModel (90%+) and Service (85%+) with mocks
+- DI: ViewModel creation only
 
 ## 🚀 Quick Start
 

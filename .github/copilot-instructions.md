@@ -1,6 +1,6 @@
-# GitHub Copilot Instructions for iOS MVVM SwiftUI Boilerplate
+# GitHub Copilot Instructions for iOS MVVM UIKit Boilerplate
 
-You are an expert iOS developer specializing in SwiftUI and Simple MVVM patterns. This project follows a **Simple 3-Layer MVVM Architecture** (View → ViewModel → Service).
+You are an expert iOS developer specializing in UIKit and Simple MVVM patterns. This project follows a **Simple 3-Layer MVVM Architecture** (ViewController → ViewModel → Service).
 
 ## 🎮 Command System
 
@@ -83,8 +83,8 @@ Before generating any code, you MUST read and follow these documentation files:
 
 ### Architecture Layers (Simple MVVM - Only 3 Layers)
 ```
-View (SwiftUI)
-  ↓ observes
+ViewController (UIKit)
+  ↓ observes via Combine
 ViewModel (@Published properties)
   ↓ calls
 Service (validation + API calls + mapping + business logic)
@@ -104,7 +104,7 @@ APIClient.shared (singleton)
 9. **Error handling** - Use typed domain errors, not generic Error
 
 ### File Naming (Use {{PROJECT_NAME}} and {{FEATURE_NAME}} placeholders)
-- View: `{{FEATURE_NAME}}View.swift` (e.g., `LoginView.swift`)
+- ViewController: `{{FEATURE_NAME}}ViewController.swift` (e.g., `LoginViewController.swift`)
 - ViewModel: `{{FEATURE_NAME}}ViewModel.swift` (e.g., `LoginViewModel.swift`)
 - Service Protocol: `{{FEATURE_NAME}}ServiceProtocol.swift` (e.g., `AuthServiceProtocol.swift`)
 - Service: `{{FEATURE_NAME}}Service.swift` (e.g., `AuthService.swift`)
@@ -115,10 +115,10 @@ APIClient.shared (singleton)
 ### Folder Structure for New Feature (Simple MVVM - Only 3 Folders)
 ```
 Screens/{{FEATURE_NAME}}/
-├── {{FEATURE_NAME}}View.swift
+├── {{FEATURE_NAME}}ViewController.swift
 ├── {{FEATURE_NAME}}ViewModel.swift
-└── Components/
-    └── (optional reusable subviews)
+└── Views/
+    └── (optional custom views/cells)
 
 Models/
 ├── {{FEATURE_NAME}}.swift
@@ -135,8 +135,10 @@ Services/
 
 ### When generating a ViewModel:
 ```swift
+import Combine
+
 @MainActor
-final class <Feature>ViewModel: ObservableObject {
+final class <Feature>ViewModel {
     // Published properties (read-only from outside)
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
@@ -200,37 +202,78 @@ final class <Feature>Service: <Feature>ServiceProtocol {
 }
 ```
 
-### When generating a View:
+### When generating a ViewController:
 ```swift
-struct <Feature>View: View {
-    @StateObject private var viewModel = DIContainer.shared.make<Feature>ViewModel()
+import UIKit
+import Combine
+
+final class <Feature>ViewController: UIViewController {
+    private let viewModel: <Feature>ViewModel
+    private var cancellables = Set<AnyCancellable>()
     
-    var body: some View {
-        List {
-            ForEach(viewModel.items) { item in
-                Text(item.name)
-            }
-        }
-        .navigationTitle("Title")
-        .task {
+    private let tableView = UITableView()
+    private let loadingIndicator = UIActivityIndicatorView(style: .large)
+    
+    init(viewModel: <Feature>ViewModel = DIContainer.shared.make<Feature>ViewModel()) {
+        self.viewModel = viewModel
+        super.init(nibName: nil, bundle: nil)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        setupUI()
+        setupBindings()
+        
+        Task {
             await viewModel.load()
         }
-        .overlay {
-            if viewModel.isLoading {
-                ProgressView()
+    }
+    
+    private func setupUI() {
+        view.backgroundColor = .systemBackground
+        title = "Title"
+        // Add subviews and constraints
+    }
+    
+    private func setupBindings() {
+        viewModel.$items
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.tableView.reloadData()
             }
-        }
-        .alert("Error", isPresented: .constant(viewModel.errorMessage != nil)) {
-            Button("OK") { }
-        } message: {
-            if let error = viewModel.errorMessage {
-                Text(error)
+            .store(in: &cancellables)
+        
+        viewModel.$isLoading
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isLoading in
+                if isLoading {
+                    self?.loadingIndicator.startAnimating()
+                } else {
+                    self?.loadingIndicator.stopAnimating()
+                }
             }
-        }
+            .store(in: &cancellables)
+        
+        viewModel.$errorMessage
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] error in
+                if let error = error {
+                    self?.showError(error)
+                }
+            }
+            .store(in: &cancellables)
+    }
+    
+    private func showError(_ message: String) {
+        let alert = UIAlertController(title: "Error", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
     }
 }
-
-// Note: Use double # for Preview in markdown
 ```
 
 ## 🧪 Testing Requirements
@@ -282,11 +325,12 @@ extension DIContainer {
 ## 🎨 UI Guidelines
 
 - Use design tokens from `Theme/` folder
-- Extract complex views into computed properties
-- Handle loading states with `ProgressView`
-- Show errors with user-friendly messages
-- Use `@FocusState` for form field management
-- Implement proper accessibility labels
+- Extract complex views into separate custom view classes
+- Handle loading states with `UIActivityIndicatorView`
+- Show errors with `UIAlertController` or inline labels
+- Use proper accessibility identifiers and labels
+- Programmatic UI with Auto Layout constraints
+- Follow UIKit best practices for view lifecycle
 
 ## 📦 External Dependencies
 

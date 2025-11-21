@@ -63,44 +63,44 @@ ProjectRoot/
 │   ├── Screens/                         # 📱 Feature modules (MVVM)
 │   │   │
 │   │   ├── Login/                       # 🔐 Login feature
-│   │   │   ├── LoginView.swift          # SwiftUI View
+│   │   │   ├── LoginViewController.swift # UIViewController
 │   │   │   ├── LoginViewModel.swift     # ViewModel
-│   │   │   └── Components/              # Feature-specific components
+│   │   │   └── Views/                   # Feature-specific views
 │   │   │       ├── LoginButton.swift
 │   │   │       └── LoginTextField.swift
 │   │   │
 │   │   ├── Home/                        # 🏠 Home feature
-│   │   │   ├── HomeView.swift
+│   │   │   ├── HomeViewController.swift
 │   │   │   ├── HomeViewModel.swift
-│   │   │   └── Components/
-│   │   │       ├── HomeHeader.swift
-│   │   │       ├── HomeCard.swift
-│   │   │       └── HomeList.swift
+│   │   │   └── Views/
+│   │   │       ├── HomeHeaderView.swift
+│   │   │       ├── HomeCardView.swift
+│   │   │       └── HomeListCell.swift
 │   │   │
 │   │   ├── Profile/                     # 👤 Profile feature
-│   │   │   ├── ProfileView.swift
+│   │   │   ├── ProfileViewController.swift
 │   │   │   ├── ProfileViewModel.swift
-│   │   │   └── Components/
-│   │   │       ├── ProfileAvatar.swift
-│   │   │       └── ProfileInfoRow.swift
+│   │   │   └── Views/
+│   │   │       ├── ProfileAvatarView.swift
+│   │   │       └── ProfileInfoCell.swift
 │   │   │
 │   │   ├── Settings/                    # ⚙️ Settings feature
-│   │   │   ├── SettingsView.swift
+│   │   │   ├── SettingsViewController.swift
 │   │   │   ├── SettingsViewModel.swift
-│   │   │   └── Components/
-│   │   │       └── SettingsRow.swift
+│   │   │   └── Views/
+│   │   │       └── SettingsCell.swift
 │   │   │
 │   │   └── ProductList/                 # 📋 Product list feature
-│   │       ├── ProductListView.swift
+│   │       ├── ProductListViewController.swift
 │   │       ├── ProductListViewModel.swift
-│   │       └── Components/
-│   │           ├── ProductCard.swift
-│   │           └── ProductFilterBar.swift
+│   │       └── Views/
+│   │           ├── ProductCell.swift
+│   │           └── ProductFilterView.swift
 │   │
 │   ├── Navigation/                      # 🧭 Navigation & routing
-│   │   ├── Router.swift                 # App router/coordinator
-│   │   ├── Route.swift                  # Route definitions
-│   │   └── RootView.swift               # Root navigation container
+│   │   ├── Coordinator.swift            # App coordinator protocol
+│   │   ├── AppCoordinator.swift         # Main app coordinator
+│   │   └── Route.swift                  # Route definitions
 │   │
 │   ├── Theme/                           # 🎨 Design system
 │   │   ├── Colors.swift                 # Color palette
@@ -127,11 +127,11 @@ ProjectRoot/
 │   │   │   ├── Colors/
 │   │   │   └── Images/
 │   │   ├── Fonts/                       # Custom fonts
+│   │   ├── Storyboards/                 # Storyboards (if using)
+│   │   │   ├── LaunchScreen.storyboard
+│   │   │   └── Main.storyboard
 │   │   ├── Localizable.strings          # Localization
 │   │   └── Info.plist
-│   │
-│   └── Preview Content/                 # 🔍 SwiftUI previews
-│       └── Preview Assets.xcassets/
 │
 ├── Swift_MVVM_BoilerplateTests/        # 🧪 Unit tests
 │   │
@@ -234,20 +234,21 @@ Central place for reusable infrastructure code.
 
 ### **Screens/** - Feature Modules
 Each feature has its own folder with:
-- **View**: SwiftUI view file
+- **ViewController**: UIViewController for the screen
 - **ViewModel**: State management and presentation logic
-- **Components/**: Feature-specific reusable components
+- **Views/**: Feature-specific custom UIViews and cells
 
 **Benefits**:
 - Easy to find all code related to a feature
 - Easy to add/remove features
 - Clear ownership
 
-### **Navigation/** - Routing
-- Centralized navigation logic
+### **Navigation/** - Routing (Coordinator Pattern)
+- Centralized navigation logic using Coordinator pattern
 - Route definitions
 - Deep linking support
-- Tab bar / navigation stack management
+- UINavigationController management
+- Tab bar coordination
 
 ### **Theme/** - Design System
 - Color palette
@@ -298,10 +299,10 @@ Each feature has its own folder with:
 
 | What | Where | Example |
 |------|-------|---------|
-| New screen | `Screens/<FeatureName>/` | `Screens/Login/LoginView.swift` |
-| ViewModel | Same folder as View | `Screens/Login/LoginViewModel.swift` |
-| Reusable component (feature-specific) | `Screens/<Feature>/Components/` | `Screens/Login/Components/LoginButton.swift` |
-| Reusable component (global) | `Theme/Components/` | `Theme/Components/PrimaryButton.swift` |
+| New screen | `Screens/<FeatureName>/` | `Screens/Login/LoginViewController.swift` |
+| ViewModel | Same folder as ViewController | `Screens/Login/LoginViewModel.swift` |
+| Reusable view (feature-specific) | `Screens/<Feature>/Views/` | `Screens/Login/Views/LoginButton.swift` |
+| Reusable view (global) | `Theme/Components/` | `Theme/Components/PrimaryButton.swift` |
 | Domain model | `Models/` | `Models/User.swift` |
 | DTO | `Models/DTOs/` | `Models/DTOs/UserDTO.swift` |
 | Service | `Services/` | `Services/AuthService.swift` |
@@ -315,13 +316,14 @@ Each feature has its own folder with:
 
 | Type | Pattern | Example |
 |------|---------|---------|
-| View | `<Feature>View.swift` | `LoginView.swift` |
+| ViewController | `<Feature>ViewController.swift` | `LoginViewController.swift` |
 | ViewModel | `<Feature>ViewModel.swift` | `LoginViewModel.swift` |
 | Service | `<Domain>Service.swift` | `AuthService.swift` |
 | Protocol | `<Name>Protocol.swift` | `AuthServiceProtocol.swift` |
 | Model | `<Entity>.swift` | `User.swift` |
 | DTO | `<Entity>DTO.swift` | `LoginResponseDTO.swift` |
-| Component | `<Feature><Component>.swift` | `LoginButton.swift` |
+| Custom View | `<Feature><Component>View.swift` | `LoginButtonView.swift` |
+| Table/Collection Cell | `<Feature>Cell.swift` | `ProductCell.swift` |
 | Extension | `<Type>+<Purpose>.swift` | `String+Validation.swift` |
 | Test | `<TypeName>Tests.swift` | `LoginViewModelTests.swift` |
 | Mock | `Mock<Name>.swift` | `MockAuthService.swift` |
@@ -332,154 +334,27 @@ When creating a new feature, follow this structure:
 
 ```
 Screens/MyFeature/
-├── MyFeatureView.swift           # Main view
+├── MyFeatureViewController.swift # Main view controller
 ├── MyFeatureViewModel.swift      # ViewModel
-└── Components/                   # Optional: feature-specific components
-    ├── MyFeatureHeader.swift
-    ├── MyFeatureCard.swift
+└── Views/                        # Optional: feature-specific views
+    ├── MyFeatureHeaderView.swift
+    ├── MyFeatureCardView.swift
+    ├── MyFeatureCell.swift
     └── MyFeatureButton.swift
 ```
 
-### **Shared vs Feature-Specific Components**
+### **Shared vs Feature-Specific Views**
 
-**Use `Screens/<Feature>/Components/`** when:
-- Component is only used in this feature
-- Component has feature-specific logic
-- Component is tightly coupled to feature
+**Use `Screens/<Feature>/Views/`** when:
+- View is only used in this feature
+- View has feature-specific logic
+- View is tightly coupled to feature
+- Custom UITableViewCell or UICollectionViewCell for this feature
 
 **Use `Theme/Components/` or create `Components/`** when:
-- Component is used across multiple features
-- Component is generic (Button, Card, TextField)
-- Component is part of design system
+- View is used across multiple features
+- View is generic (Button, Card, TextField)
+- View is part of design system
+- Reusable UIView subclasses
 
 ---
-
-## 🎯 Why This Structure?
-
-### **Benefits**
-
-✅ **Easy Navigation**: Find any feature in `Screens/` folder
-✅ **Clear Separation**: View, ViewModel, Service layers are obvious
-✅ **Scalability**: Add new features without touching existing code
-✅ **Testability**: Each layer can be tested independently
-✅ **Team Friendly**: Clear where to put new code
-✅ **Maintainability**: Easy to refactor or remove features
-
-### **Comparison with Clean Architecture**
-
-| Aspect | Simple MVVM | Clean Architecture |
-|--------|-------------|-------------------|
-| **Folder Depth** | 2-3 levels | 4-5 levels |
-| **Learning Curve** | Easy | Medium-Hard |
-| **Feature Folder** | `Screens/Login/` | `Modules/Login/Presentation/Domain/Data/` |
-| **Business Logic** | In Service | In UseCase |
-| **Data Layer** | Service → APIClient | Repository → Service → APIClient |
-| **Best For** | Small-Medium apps | Large, complex apps |
-
----
-
-## 🔄 Migration Path
-
-### From Simple MVVM to Clean Architecture
-
-If your app grows and needs Clean Architecture:
-
-1. **Add Domain layer**:
-   ```
-   Modules/Login/
-   ├── Domain/
-   │   ├── Entities/
-   │   └── UseCases/
-   ```
-
-2. **Add Data layer**:
-   ```
-   Modules/Login/
-   ├── Data/
-   │   ├── Repositories/
-   │   ├── Services/
-   │   └── DTOs/
-   ```
-
-3. **Refactor**:
-   - Move business logic: Service → UseCase
-   - Add Repository between UseCase and Service
-   - Separate DTOs from domain models
-
----
-
-## 📝 Example: Adding a New Feature
-
-### Scenario: Add "ProductDetail" feature
-
-**Step 1: Create folder structure**
-```bash
-mkdir -p Swift_MVVM_Boilerplate/Screens/ProductDetail/Components
-```
-
-**Step 2: Create files**
-```
-Screens/ProductDetail/
-├── ProductDetailView.swift
-├── ProductDetailViewModel.swift
-└── Components/
-    ├── ProductImageGallery.swift
-    ├── ProductInfoCard.swift
-    └── AddToCartButton.swift
-```
-
-**Step 3: Create model (if needed)**
-```swift
-// Models/Product.swift
-struct Product: Identifiable {
-    let id: String
-    let name: String
-    let price: Double
-    let description: String
-    let images: [URL]
-}
-```
-
-**Step 4: Create service (if needed)**
-```swift
-// Services/ProductService.swift
-protocol ProductServiceProtocol {
-    func getProduct(id: String) async throws -> Product
-}
-
-final class ProductService: ProductServiceProtocol {
-    // Implementation
-}
-```
-
-**Step 5: Register in DI**
-```swift
-// Core/DI/DIContainer.swift
-func makeProductDetailViewModel(productId: String) -> ProductDetailViewModel {
-    ProductDetailViewModel(
-        productId: productId,
-        productService: productService
-    )
-}
-```
-
-Done! ✅
-
----
-
-## 🚀 Recommended Future Additions
-
-As your app grows, consider adding:
-
-- **`Analytics/`** - Analytics tracking
-- **`Security/`** - Encryption, biometrics
-- **`Offline/`** - Offline sync logic
-- **`Components/`** - Shared UI components (if many)
-- **`Modules/`** - If transitioning to Clean Architecture
-
----
-
-**See also**:
-- [ARCHITECTURE.md](./ARCHITECTURE.md) - Architecture principles
-- [NAMING_CONVENTIONS.md](./NAMING_CONVENTIONS.md) - Naming rules
-- [FEATURE_TEMPLATE.md](./FEATURE_TEMPLATE.md) - Feature example
